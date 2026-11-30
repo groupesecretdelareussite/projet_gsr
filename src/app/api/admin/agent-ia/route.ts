@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope } from "@/lib/auth-scope";
 import { getGeminiClient, generateGsrContent, messageUtilisateurGemini, GSR_SYSTEM_INSTRUCTION } from "@/lib/ai/gemini";
 import { GEMINI_TOOL_DECLARATIONS, executeToolCall } from "@/lib/ai/tools";
@@ -112,7 +113,11 @@ INFORMATIONS SUR L'UTILISATEUR CONNECTÉ :
               });
 
               // Exécution sécurisée en lecture seule
-              const result = await executeToolCall(fc.name, fc.args || {}, { supabase, scope });
+              const result = await executeToolCall(fc.name, fc.args || {}, {
+                supabase,
+                scope,
+                creerClientServiceRole: createServiceRoleClient,
+              });
 
               sendEvent("tool_result", {
                 name: fc.name,
