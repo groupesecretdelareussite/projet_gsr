@@ -126,7 +126,7 @@ RÈGLES MÉTIER GSR DE RÉFÉRENCE :
 - Présences : Enregistrées par séance pour chaque classe. Une absence prolongée (> 2 séances consécutives) est un signal d'alerte.
 - Système de notes : Évaluation continue sur 20 points (Interrogations I1, I2, I3 ; Devoirs D1, D2 ; Contrôles Ctrl) sur deux semestres (Semestre 1 et Semestre 2).
 - Module TD : Séances hebdomadaires de renforcement. Les professeurs postulent aux créneaux et le coordonnateur valide ou refuse les candidatures selon des règles d'arbitrage strictes (pas de chevauchement d'horaires).
-- Comptabilité : Solde net = (Recettes frais de TD perçus) - (Dépenses annexes + honoraires professeurs TD).
+- Comptabilité (année scolaire en cours) : Résultat net = Entrées (frais de TD perçus + pénalités de réinscription) - Sorties (rémunérations professeurs TD + dépenses annexes + récompenses élèves). Une séance TD n'est comptée en rémunération que si un professeur y est validé ET que sa semaine est clôturée. Les deux caisses sont des trésoreries cumulées depuis le début, toutes années confondues (elles ne repartent pas à zéro chaque année) : Caisse courante = toutes les Entrées - toutes les Sorties ; Caisse Prof = toutes les rémunérations TD dues - tous les retraits Mobile Money déjà payés aux professeurs.
 
 FORMAT DES RÉPONSES :
 - Sois clair, concis, direct et professionnel.

@@ -9,6 +9,7 @@ import { KpiCard } from "@/components/admin/KpiCard";
 import { DataTable, type DataTableColumn } from "@/components/admin/DataTable";
 import { ScrollFadeX } from "@/components/shared/ScrollFadeX";
 import { cn } from "@/lib/utils";
+import { recupererCreneauxRemuneres } from "@/lib/td-remunerations";
 
 interface SemaineRow {
   id: number;
@@ -82,14 +83,14 @@ async function FinanceSemaine({
   supabaseAdmin: ReturnType<typeof createServiceRoleClient>;
   semaineId: number;
 }) {
-  const [{ data: creneaux }, { data: postulations }, { data: classes }, { data: professeurs }] = await Promise.all([
-    supabaseAdmin.schema("td").from("creneaux").select("id, classe_id, montant_prevu").eq("semaine_id", semaineId).eq("statut_creneau", "cloture"),
-    supabaseAdmin.schema("td").from("postulations").select("creneau_id, professeur_id").eq("statut_validation", "Valide"),
+  // Règle TD unique (src/lib/td-remunerations.ts) : professeur `Valide` +
+  // semaine `cloturee` — seules les semaines clôturées sont listées ici.
+  const [remuneres, { data: classes }, { data: professeurs }] = await Promise.all([
+    recupererCreneauxRemuneres(supabaseAdmin, { semaineId }),
     supabaseAdmin.from("classes").select("id, nom_classe, sites(nom_site)"),
     supabaseAdmin.schema("td").from("professeurs").select("id, nom, prenom"),
   ]);
 
-  const professeurParCreneau = new Map((postulations ?? []).map((p) => [p.creneau_id, p.professeur_id]));
   const nomClasseParId = new Map(
     ((classes ?? []) as unknown as { id: number; nom_classe: string; sites: { nom_site: string } | null }[]).map((c) => [
       c.id,
@@ -98,9 +99,12 @@ async function FinanceSemaine({
   );
   const nomProfParId = new Map((professeurs ?? []).map((p) => [p.id, `${p.prenom} ${p.nom}`]));
 
-  const pourvus: (CreneauFinance & { professeur_id: number })[] = (creneaux ?? [])
-    .map((c) => ({ ...c, professeur_id: professeurParCreneau.get(c.id) ?? 0 }))
-    .filter((c) => c.professeur_id !== 0);
+  const pourvus: CreneauFinance[] = remuneres.map((c) => ({
+    id: c.creneauId,
+    classe_id: c.classeId,
+    montant_prevu: c.montant,
+    professeur_id: c.professeurId,
+  }));
 
   const totalRemunerations = pourvus.reduce((sum, c) => sum + Number(c.montant_prevu), 0);
   const professeursImpliques = new Set(pourvus.map((c) => c.professeur_id)).size;

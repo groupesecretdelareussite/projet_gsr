@@ -16,15 +16,9 @@ import { ACTIONS_HOVER_REVEAL } from "@/lib/utils";
 import { moisCourant } from "@/lib/paiements";
 import { MOIS_SCOLAIRES, type MoisScolaire } from "@/lib/constants";
 import { parseDateLocale, formaterDateCourt } from "@/lib/date-utils";
+import { chargerDonneesComptables, calculerCaisses, type DepenseComptable } from "@/lib/comptabilite";
 
-interface DepenseRow {
-  id: number;
-  categorie_id: number;
-  libelle: string;
-  montant: number;
-  date_depense: string;
-  categories_depenses: { nom: string } | null;
-}
+type DepenseRow = DepenseComptable;
 
 /** §11 GSR_ARCHITECTURE.md — Comptabilité globale, accès coordonnateur + comptable uniquement. */
 export default async function ComptabilitePage(
@@ -66,87 +60,41 @@ export default async function ComptabilitePage(
     );
   }
 
-  const [
-    { data: paiements },
-    { data: penalites },
-    { data: creneaux },
-    { data: postulations },
-    { data: depenses },
-    { data: recompenses },
-    { data: demandesRetrait },
-  ] = await Promise.all([
-    supabaseAdmin.from("paiements").select("montant_paye, mois_souscription").eq("annee_scolaire_id", anneeSelectionnee.id),
-    supabaseAdmin.from("penalites_reinscription").select("montant, date_paiement").eq("annee_scolaire_id", anneeSelectionnee.id),
-    // §8 CLAUDE.md prohibition #8 — pas de JOIN cross-schéma : td.creneaux/td.postulations sont dans le même schéma td,
-    // combinés séparément en TypeScript avec public.annees_scolaires ci-dessous.
-    supabaseAdmin
-      .schema("td")
-      .from("creneaux")
-      .select("id, date_td, montant_prevu")
-      .eq("statut_creneau", "cloture")
-      .gte("date_td", anneeSelectionnee.date_debut)
-      .lte("date_td", anneeSelectionnee.date_fin),
-    supabaseAdmin.schema("td").from("postulations").select("creneau_id").eq("statut_validation", "Valide"),
-    supabaseAdmin
-      .from("depenses_annexes")
-      .select("id, categorie_id, libelle, montant, date_depense, categories_depenses(nom)")
-      .eq("annee_scolaire_id", anneeSelectionnee.id)
-      .order("date_depense", { ascending: false }),
-    supabaseAdmin
-      .from("recompenses")
-      .select("montant, mois, date_paiement")
-      .eq("annee_scolaire_id", anneeSelectionnee.id),
-    supabaseAdmin
-      .schema("td")
-      .from("demandes_retrait")
-      .select("montant_demande, statut, date_paiement, date_demande")
-      .eq("statut", "paye"),
+  // Source unique partagée avec l'agent IA (src/lib/comptabilite.ts) : lecture
+  // paginée (plafond PostgREST) et règle TD unique — une séance n'est comptée
+  // que si un professeur y est `Valide` ET que sa semaine est `cloturee`
+  // (src/lib/td-remunerations.ts).
+  // Bilan de l'année sélectionnée (Synthèse, graphique, dépenses) ET cumul
+  // depuis le début pour les deux Caisses : ce sont des trésoreries, elles ne
+  // repartent pas à zéro au changement d'année et ne suivent ni le sélecteur
+  // d'année ni le filtre mensuel.
+  const [donnees, donneesCumul] = await Promise.all([
+    chargerDonneesComptables(supabaseAdmin, anneeSelectionnee),
+    chargerDonneesComptables(supabaseAdmin),
   ]);
+  const { paiements, penalites, recompenses, creneauxRemuneres } = donnees;
+  const depensesRows = donnees.depenses;
 
-  const creneauxPourvusIds = new Set((postulations ?? []).map((p) => p.creneau_id));
-  const creneauxRemuneres = (creneaux ?? []).filter((c) => creneauxPourvusIds.has(c.id));
-  const depensesRows = (depenses ?? []) as unknown as DepenseRow[];
-
-  // --- Calcul des deux Caisses (cumul annuel, indépendant du filtre mensuel) ---
-  const dateDebutAnnee = anneeSelectionnee.date_debut;
-  const dateFinAnnee = anneeSelectionnee.date_fin + "T23:59:59.999Z";
-
-  // 1. Caisse Prof : Rémunérations dues (créneaux TD clôturés pourvus) - Retraits payés (MoMo)
-  const totalRemunerationsCumul = creneauxRemuneres.reduce((s, c) => s + Number(c.montant_prevu), 0);
-  const retraitsPayesAnnee = (demandesRetrait ?? []).filter((d) => {
-    const dDate = d.date_paiement || d.date_demande;
-    return dDate ? dDate >= dateDebutAnnee && dDate <= dateFinAnnee : true;
-  });
-  const totalRetraitsProfPayes = retraitsPayesAnnee.reduce((s, d) => s + Number(d.montant_demande), 0);
-  const soldeCaisseProf = totalRemunerationsCumul - totalRetraitsProfPayes;
-
-  // 2. Caisse Courante : Entrées totales - Sorties totales engagées (Rémunérations TD + Dépenses annexes + Récompenses)
-  const totalEntreesCumul =
-    (paiements ?? []).reduce((s, p) => s + p.montant_paye, 0) +
-    (penalites ?? []).reduce((s, p) => s + Number(p.montant), 0);
-  const totalDepensesAnnexesCumul = depensesRows.reduce((s, d) => s + Number(d.montant), 0);
-  const totalRecompensesElevesCumul = (recompenses ?? []).reduce((s, r) => s + Number(r.montant), 0);
-  const totalSortiesEngageesCumul =
-    totalRemunerationsCumul + totalDepensesAnnexesCumul + totalRecompensesElevesCumul;
-  const soldeCaisseCourante = totalEntreesCumul - totalSortiesEngageesCumul;
+  // --- Deux Caisses (cumul toutes années) ---
+  const { caisseCourante: soldeCaisseCourante, caisseProf: soldeCaisseProf } = calculerCaisses(donneesCumul);
 
   const moisFiltre = (searchParams.mois as MoisScolaire | undefined) ?? undefined;
 
   // --- KPI / synthèse — respectent le filtre "mois" s'il est présent ---
   // Les pénalités n'ont pas de mois_souscription (forfait hors-mois, §013) —
   // filtrées comme les dépenses/rémunérations, via moisCourant(date_paiement).
-  const paiementsKpi = moisFiltre ? (paiements ?? []).filter((p) => p.mois_souscription === moisFiltre) : paiements ?? [];
+  const paiementsKpi = moisFiltre ? paiements.filter((p) => p.mois_souscription === moisFiltre) : paiements;
   const penalitesKpi = moisFiltre
-    ? (penalites ?? []).filter((p) => moisCourant(parseDateLocale(p.date_paiement)) === moisFiltre)
-    : penalites ?? [];
-  const creneauxKpi = moisFiltre ? creneauxRemuneres.filter((c) => moisCourant(parseDateLocale(c.date_td)) === moisFiltre) : creneauxRemuneres;
-  const recompensesKpi = moisFiltre ? (recompenses ?? []).filter((r) => r.mois === moisFiltre) : recompenses ?? [];
+    ? penalites.filter((p) => moisCourant(parseDateLocale(p.date_paiement)) === moisFiltre)
+    : penalites;
+  const creneauxKpi = moisFiltre ? creneauxRemuneres.filter((c) => moisCourant(parseDateLocale(c.dateTd)) === moisFiltre) : creneauxRemuneres;
+  const recompensesKpi = moisFiltre ? recompenses.filter((r) => r.mois === moisFiltre) : recompenses;
   const depensesKpi = moisFiltre ? depensesRows.filter((d) => moisCourant(parseDateLocale(d.date_depense)) === moisFiltre) : depensesRows;
 
   const totalPaiementsTd = paiementsKpi.reduce((s, p) => s + p.montant_paye, 0);
   const totalPenalites = penalitesKpi.reduce((s, p) => s + Number(p.montant), 0);
   const totalEntrees = totalPaiementsTd + totalPenalites;
-  const totalRemunerations = creneauxKpi.reduce((s, c) => s + Number(c.montant_prevu), 0);
+  const totalRemunerations = creneauxKpi.reduce((s, c) => s + c.montant, 0);
   const totalRecompensesEleves = recompensesKpi.reduce((s, r) => s + Number(r.montant), 0);
   const totalDepensesAnnexes = depensesKpi.reduce((s, d) => s + Number(d.montant), 0);
   const totalSorties = totalRemunerations + totalRecompensesEleves + totalDepensesAnnexes;
@@ -154,19 +102,19 @@ export default async function ComptabilitePage(
 
   // --- Graphique mensuel — toujours les 8 mois, indépendant du filtre "mois" ---
   const entreesParMois = new Map<MoisScolaire, number>();
-  for (const p of paiements ?? []) {
+  for (const p of paiements) {
     entreesParMois.set(p.mois_souscription, (entreesParMois.get(p.mois_souscription) ?? 0) + p.montant_paye);
   }
-  for (const p of penalites ?? []) {
+  for (const p of penalites) {
     const m = moisCourant(parseDateLocale(p.date_paiement));
     if (m) entreesParMois.set(m, (entreesParMois.get(m) ?? 0) + Number(p.montant));
   }
   const sortiesParMois = new Map<MoisScolaire, number>();
   for (const c of creneauxRemuneres) {
-    const m = moisCourant(parseDateLocale(c.date_td));
-    if (m) sortiesParMois.set(m, (sortiesParMois.get(m) ?? 0) + Number(c.montant_prevu));
+    const m = moisCourant(parseDateLocale(c.dateTd));
+    if (m) sortiesParMois.set(m, (sortiesParMois.get(m) ?? 0) + c.montant);
   }
-  for (const r of recompenses ?? []) {
+  for (const r of recompenses) {
     const m = r.mois as MoisScolaire;
     if (m) sortiesParMois.set(m, (sortiesParMois.get(m) ?? 0) + Number(r.montant));
   }

@@ -54,8 +54,9 @@ export function LibererCreneauTDDialog({ creneauId }: { creneauId: number }) {
         <DialogHeader>
           <DialogTitle>Libérer ce créneau</DialogTitle>
           <DialogDescription>
-            Le professeur validé se désiste. Le créneau redevient ouvert aux autres candidats qui avaient postulé et qui sont
-            encore réellement disponibles sur ce créneau.
+            Désistement ou absence du professeur validé : il ne sera pas rémunéré pour ce créneau. Le créneau redevient
+            ouvert aux autres candidats qui avaient postulé et qui sont encore réellement disponibles. À faire avant la
+            clôture de la semaine — une semaine clôturée ne peut plus être corrigée.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
@@ -67,7 +68,7 @@ export function LibererCreneauTDDialog({ creneauId }: { creneauId: number }) {
               value={motif}
               onChange={(e) => setMotif(e.target.value)}
               rows={3}
-              placeholder="Ex. : le professeur a prévenu par WhatsApp qu'il ne pourra pas assurer ce créneau."
+              placeholder="Ex. : Absence — ou : le professeur a prévenu par WhatsApp qu'il ne pourra pas assurer ce créneau."
               className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition"
             />
           </DialogBody>

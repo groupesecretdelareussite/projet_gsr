@@ -15,11 +15,17 @@ vi.mock("@/lib/session-td", () => ({
   getTdProfesseurSession: async () => ({ professeurId: currentProfesseurId }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// td-paiements → @/lib/supabase/admin importe "server-only" (garde-fou de bundle
+// Next.js, inopérant hors runtime Next) : neutralisé pour l'exécution Node de vitest.
+vi.mock("server-only", () => ({}));
 
 import { creerSemaineTD, publierSemaineTD, cloturerSemaineTD } from "./td-semaines";
 import { creerCreneauTD, libererCreneauTD } from "./td-creneaux";
 import { traiterArbitrageTD } from "./td-arbitrage";
 import { soumettrePostulationTD } from "./td-postulations";
+import { recupererSoldeEtGainsProfesseur } from "./td-paiements";
+import { recupererCreneauxRemuneres } from "@/lib/td-remunerations";
+import { chargerDonneesComptables, calculerCaisses } from "@/lib/comptabilite";
 
 const PREFIXE = "TESTAUTO";
 
@@ -303,4 +309,56 @@ describe("Portail TD — intégration Niveau 3 (réseau réel)", () => {
     expect((await traiterArbitrageTD(creneauAId, prof3Id)).error).toBeUndefined();
     expect(await statutSur(creneauAId, prof3Id)).toBe("Valide");
   }, 20000);
+  it("rémunération : rien n'est dû avant la clôture de la semaine ; à la clôture, seul le créneau assuré compte (créneau vide et prof libéré pour absence exclus)", async () => {
+    const libelle = `${PREFIXE} remuneration`;
+    expect((await creerSemaineTD({ libelle, dateDebut: dateTd })).error).toBeUndefined();
+    const { data: semaine } = await admin.schema("td").from("semaines").select("id").eq("libelle", libelle).single();
+    const semaineId = semaine!.id;
+
+    // Période limitée au jour du test : la Caisse Prof est mesurée en écart (avant/après),
+    // pour rester juste même si d'autres données existent ce jour-là.
+    const periode = { id: -1, date_debut: dateTd, date_fin: dateTd };
+    const caisseProfInitiale = calculerCaisses(await chargerDonneesComptables(admin, periode)).caisseProf;
+    const gainsProf1Initiaux = (await recupererSoldeEtGainsProfesseur(prof1Id)).totalGainsClotures;
+    const gainsProf2Initiaux = (await recupererSoldeEtGainsProfesseur(prof2Id)).totalGainsClotures;
+
+    // X : assuré par prof1 (6 000 F) — Y : prof2 validé puis absent (4 000 F) — Z : jamais pourvu (3 000 F).
+    for (const c of [
+      { classeId: classeAId, heureDebut: "08:00", heureFin: "10:00", montantPrevu: 6000 },
+      { classeId: classeBId, heureDebut: "08:00", heureFin: "10:00", montantPrevu: 4000 },
+      { classeId: classeAId, heureDebut: "10:00", heureFin: "12:00", montantPrevu: 3000 },
+    ]) {
+      expect((await creerCreneauTD({ semaineId, matiereId, dateTd, ...c })).error).toBeUndefined();
+    }
+    const { data: creneaux } = await admin.schema("td").from("creneaux").select("id, montant_prevu").eq("semaine_id", semaineId);
+    const idPar = (montant: number) => creneaux!.find((c) => Number(c.montant_prevu) === montant)!.id;
+    const creneauX = idPar(6000);
+    const creneauY = idPar(4000);
+
+    expect((await publierSemaineTD(semaineId)).error).toBeUndefined();
+    currentProfesseurId = prof1Id;
+    expect((await soumettrePostulationTD(creneauX)).error).toBeUndefined();
+    currentProfesseurId = prof2Id;
+    expect((await soumettrePostulationTD(creneauY)).error).toBeUndefined();
+    expect((await traiterArbitrageTD(creneauX, prof1Id)).error).toBeUndefined();
+    expect((await traiterArbitrageTD(creneauY, prof2Id)).error).toBeUndefined();
+
+    // Semaine encore ouverte : X et Y sont `cloture` (arbitrés) mais RIEN n'est encore dû.
+    expect(await recupererCreneauxRemuneres(admin, { semaineId })).toEqual([]);
+    expect((await recupererSoldeEtGainsProfesseur(prof1Id)).totalGainsClotures).toBe(gainsProf1Initiaux);
+    expect(calculerCaisses(await chargerDonneesComptables(admin, periode)).caisseProf).toBe(caisseProfInitiale);
+
+    // prof2 ne vient pas : le coordonnateur libère Y avec le motif « Absence » avant de clôturer.
+    expect(await libererCreneauTD(creneauY, "Absence")).toEqual({});
+    expect((await cloturerSemaineTD(semaineId)).error).toBeUndefined();
+
+    // Après clôture : seul X est dû (Y libéré et Z vide passent `cloture` sans prof validé).
+    const remuneres = await recupererCreneauxRemuneres(admin, { semaineId });
+    expect(remuneres).toHaveLength(1);
+    expect(remuneres[0]).toMatchObject({ creneauId: creneauX, professeurId: prof1Id, montant: 6000 });
+
+    expect((await recupererSoldeEtGainsProfesseur(prof1Id)).totalGainsClotures).toBe(gainsProf1Initiaux + 6000);
+    expect((await recupererSoldeEtGainsProfesseur(prof2Id)).totalGainsClotures).toBe(gainsProf2Initiaux);
+    expect(calculerCaisses(await chargerDonneesComptables(admin, periode)).caisseProf).toBe(caisseProfInitiale + 6000);
+  }, 30000);
 });

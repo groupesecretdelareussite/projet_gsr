@@ -3,10 +3,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UserScope } from "@/lib/auth-scope";
 import { siteInScope } from "@/lib/auth-scope";
 import { MOIS_SCOLAIRES } from "@/lib/constants";
+import { chargerDonneesComptables, calculerCaisses } from "@/lib/comptabilite";
 
 export interface ToolContext {
+  /** Client lié à la session (RLS appliquée) — choix par défaut de tous les outils. */
   supabase: SupabaseClient;
   scope: UserScope;
+  /**
+   * Fabrique du client service-role (contourne RLS), fournie par la route API.
+   * Utilisée UNIQUEMENT par `get_bilan_comptable`, après sa garde de rôle
+   * coordonnateur/comptable — comme la page Comptabilité : sans elle, un
+   * comptable lirait 0 F sur `td.*` (RLS réservée au coordonnateur).
+   * Fabrique paresseuse : aucun client privilégié n'est instancié pour les
+   * autres outils.
+   */
+  creerClientServiceRole?: () => SupabaseClient;
 }
 
 /**
@@ -79,15 +90,10 @@ export const GEMINI_TOOL_DECLARATIONS = [
   },
   {
     name: "get_bilan_comptable",
-    description: "Calcule la synthèse comptable globale : total des cotisations encaissées, total des dépenses annexes par catégorie, coût des séances TD et solde net. Réservé au Coordonnateur et Comptable.",
+    description: "Calcule la synthèse comptable globale de l'année scolaire en cours (tous sites confondus), avec les mêmes chiffres que la page Comptabilité : entrées (cotisations + pénalités de réinscription), sorties (rémunérations TD des semaines clôturées, dépenses annexes par catégorie, récompenses élèves), résultat net de l'année ; ainsi que la Caisse courante et la Caisse Prof, cumulées depuis le début toutes années confondues (trésoreries qui ne repartent pas à zéro chaque année). Réservé au Coordonnateur et Comptable.",
     parameters: {
       type: Type.OBJECT,
-      properties: {
-        site_id: {
-          type: Type.INTEGER,
-          description: "Optionnel: filtrer les recettes par site.",
-        },
-      },
+      properties: {},
     },
   },
   {
@@ -418,42 +424,53 @@ export async function executeToolCall(
           return { error: "Accès refusé. La synthèse comptable est réservée au Coordonnateur et au Comptable." };
         }
 
-        // Recettes paiements
-        const { data: paiements } = await supabase.from("paiements").select("montant_paye");
-        const totalRecettes = (paiements || []).reduce((sum, p) => sum + Number(p.montant_paye || 0), 0);
+        // Mêmes données et même calcul que /admin/comptabilite (src/lib/comptabilite.ts).
+        const admin = ctx.creerClientServiceRole ? ctx.creerClientServiceRole() : supabase;
 
-        // Dépenses annexes
-        const { data: depenses } = await supabase
-          .from("depenses_annexes")
-          .select("montant, categories_depenses(nom)");
-
-        const depensesParCategorie: Record<string, number> = {};
-        let totalDepenses = 0;
-        for (const d of depenses || []) {
-          const cat = (d as any).categories_depenses?.nom || "Autre";
-          const m = Number(d.montant || 0);
-          depensesParCategorie[cat] = (depensesParCategorie[cat] || 0) + m;
-          totalDepenses += m;
+        const { data: annees } = await admin
+          .from("annees_scolaires")
+          .select("id, libelle, statut, date_debut, date_fin")
+          .order("date_debut", { ascending: false });
+        const annee = (annees ?? []).find((a) => a.statut === "en_cours") ?? (annees ?? [])[0];
+        if (!annee) {
+          return { error: "Aucune année scolaire configurée." };
         }
 
-        // Coûts TD (budget prévu créneaux validés)
-        const { data: creneauxTD } = await supabase
-          .schema("td")
-          .from("creneaux")
-          .select("montant_prevu")
-          .eq("statut_creneau", "cloture");
+        // Bilan de l'année en cours + cumul toutes années pour les deux caisses (comme la page).
+        const [donnees, donneesCumul] = await Promise.all([
+          chargerDonneesComptables(admin, annee),
+          chargerDonneesComptables(admin),
+        ]);
+        const caisses = calculerCaisses(donnees);
+        const caissesCumul = calculerCaisses(donneesCumul);
 
-        const totalHonorairesTD = (creneauxTD || []).reduce((sum, c) => sum + Number(c.montant_prevu || 0), 0);
+        const depensesParCategorie: Record<string, number> = {};
+        for (const d of donnees.depenses) {
+          const cat = d.categories_depenses?.nom || "Autre";
+          depensesParCategorie[cat] = (depensesParCategorie[cat] || 0) + Number(d.montant || 0);
+        }
 
-        const soldeNet = totalRecettes - (totalDepenses + totalHonorairesTD);
+        const totalCotisations = donnees.paiements.reduce((s, p) => s + Number(p.montant_paye), 0);
+        const resultatNet = caisses.totalEntrees - caisses.totalSortiesEngagees;
 
         return {
-          total_recettes_eleves_fcfa: totalRecettes,
-          total_depenses_annexes_fcfa: totalDepenses,
+          annee_scolaire: annee.libelle,
+          total_entrees_fcfa: caisses.totalEntrees,
+          total_cotisations_eleves_fcfa: totalCotisations,
+          total_penalites_reinscription_fcfa: caisses.totalEntrees - totalCotisations,
+          total_remunerations_td_fcfa: caisses.totalRemunerations,
+          regle_remunerations_td:
+            "Seules les séances avec un professeur validé dans une semaine TD clôturée sont comptées.",
+          total_depenses_annexes_fcfa: caisses.totalDepensesAnnexes,
           depenses_par_categorie: depensesParCategorie,
-          total_honoraires_td_prevus_fcfa: totalHonorairesTD,
-          solde_net_fcfa: soldeNet,
-          statut_financier: soldeNet >= 0 ? "Bénéficiaire" : "Déficitaire",
+          total_recompenses_eleves_fcfa: caisses.totalRecompenses,
+          total_sorties_fcfa: caisses.totalSortiesEngagees,
+          resultat_net_fcfa: resultatNet,
+          statut_financier: resultatNet >= 0 ? "Bénéficiaire" : "Déficitaire",
+          caisse_courante_fcfa: caissesCumul.caisseCourante,
+          caisse_prof_fcfa: caissesCumul.caisseProf,
+          caisses_portee: "Cumul depuis le début, toutes années scolaires confondues (trésorerie réelle).",
+          total_retraits_profs_payes_annee_fcfa: caisses.totalRetraitsPayes,
           lien_admin: "/admin/comptabilite",
         };
       }

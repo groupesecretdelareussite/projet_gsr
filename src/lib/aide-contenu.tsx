@@ -121,12 +121,13 @@ export const SECTIONS_AIDE_ADMIN: SectionAide[] = [
         <p className="text-sm text-gray-600">Organisation des cours de renfort — clic dans le menu, aucune reconnexion nécessaire.</p>
         <Carte titre="Planning" route="/td/coord/planning">
           <p>Créer une semaine (du lundi au dimanche) puis ses créneaux, n&apos;importe quel jour de cette semaine. Cycle de vie : <strong>Brouillon → Publiée → Clôturée</strong> (irréversible).</p>
+          <p>Les rémunérations ne deviennent dues qu&apos;à la <strong>clôture de la semaine</strong>. Si un professeur validé se désiste ou ne vient pas, cliquez sur <strong>Libérer</strong> sur son créneau (motif : « Absence » par exemple) <strong>avant de clôturer</strong> : il ne sera pas rémunéré pour cette séance.</p>
         </Carte>
         <Carte titre="Arbitrage" route="/td/coord/arbitrage">
           <p>Quand plusieurs professeurs postulent au même créneau, c&apos;est ici qu&apos;on tranche.</p>
         </Carte>
         <Carte titre="Finance" route="/td/coord/finance">
-          <p>Sommes dues par professeur/classe — uniquement les créneaux clôturés et validés.</p>
+          <p>Sommes dues par professeur/classe — uniquement les créneaux pourvus (professeur validé) des semaines clôturées.</p>
         </Carte>
         <Carte titre="Configuration" route="/td/coord/config/…">
           <p>Zones, classes, matières, professeurs (désactivation seulement, jamais de suppression).</p>
@@ -139,7 +140,8 @@ export const SECTIONS_AIDE_ADMIN: SectionAide[] = [
     titre: "Comptabilité",
     corps: (
       <Carte titre="Comptabilité globale" route="/admin/comptabilite">
-        <p>Entrées (paiements élèves) vs sorties (rémunérations TD clôturées/validées + dépenses annexes). Catégories de dépenses personnalisables à la volée.</p>
+        <p>Entrées (paiements élèves + pénalités de réinscription) vs sorties (rémunérations TD + récompenses élèves + dépenses annexes). Une séance TD n&apos;est comptée que si un professeur y est validé et que sa semaine est clôturée.</p>
+        <p><strong>Caisse courante</strong> : entrées moins toutes les sorties. <strong>Caisse Prof</strong> : rémunérations TD dues moins les retraits Mobile Money déjà payés aux professeurs. Les deux caisses couvrent toutes les années scolaires et ne repartent pas à zéro ; la Synthèse donne le bilan de l&apos;année et du mois choisis. Catégories de dépenses personnalisables à la volée.</p>
       </Carte>
     ),
   },
