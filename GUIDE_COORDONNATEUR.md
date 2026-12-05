@@ -34,20 +34,19 @@
 ### 1.1. Ce que vous seul pouvez faire
 En tant que **Coordonnateur**, vous voyez tous les sites et toutes les données. Certaines actions vous sont **strictement réservées** :
 - accorder ou annuler une **exonération** ou une **bourse** ;
-- **dispenser** un parent de la pénalité de réinscription (500 F) ;
 - **supprimer définitivement** un élève ;
 - **clôturer un semestre** et consulter le registre officiel des moyennes ;
 - piloter la **fin d'année** ;
 - gérer les **paramètres** (utilisateurs, sites, classes, frais, coefficients) et les **actualités** ;
 - tout le **Portail TD** : planning, arbitrage, clôture des semaines, paiement des professeurs.
 
-La **suppression d'un paiement** est partagée avec le Comptable.
+La **suppression d'un paiement** et la **dispense de la pénalité de réinscription** (500 F) sont partagées avec le Comptable.
 
 ### 1.2. Les 5 rôles de la plateforme
 | Rôle | Périmètre | Ce qu'il peut faire |
 |---|---|---|
 | **Coordonnateur** | Tous les sites | Tout (voir ci-dessus). |
-| **Comptable** | Tous les sites | Élèves, paiements (y compris suppression), comptabilité, statistiques, récompenses, exports Excel. Pas de paramètres, pas de fin d'année, pas de Portail TD. |
+| **Comptable** | Tous les sites | Élèves, paiements (y compris suppression), dispense de la pénalité de réinscription, comptabilité, statistiques, récompenses, exports Excel. Pas de paramètres, pas de fin d'année, pas de Portail TD. |
 | **Superviseur** | Un ou plusieurs sites assignés | Élèves (inscription, modification, suspension, réinscription), enregistrement des paiements, présences, notes, récompenses, statistiques. Ne supprime jamais un paiement, ne voit pas la comptabilité. |
 | **Chef de site** | Un seul site | Présences, notes, consultation des élèves. Paiements en **lecture seule** (Historique, À jour, En retard — sans bouton ni export). Voit les élèves suspendus, les notifications et la galerie. Ne voit jamais les contacts des parents, la comptabilité ni les paramètres. |
 | **Secrétaire** | Un seul site | Mêmes droits que le chef de site, **sauf** : aucun accès aux paiements et pas d'alerte de retard de paiement sur le tableau de bord. |
@@ -184,7 +183,7 @@ Cliquez sur **Réinscrire**. Le système regarde si l'élève est **venu en clas
 - **Il est venu** : le mois impayé reste dû et doit être réglé, **plus la pénalité de réinscription de 500 F**.
 - **Il n'est jamais venu** : le mois impayé est **exonéré automatiquement**, et seule la pénalité de 500 F est due.
 
-Seul le Coordonnateur voit la case **« Dispenser de la pénalité de réinscription »**, qui ramène la pénalité à **0 F** sans motif à saisir. La dispense est mentionnée dans la notification.
+Seuls le Coordonnateur et le Comptable voient la case **« Dispenser de la pénalité de réinscription »**, qui ramène la pénalité à **0 F** sans motif à saisir. La notification de réinscription indique la dispense **et le nom de l'agent qui l'a accordée** : surveillez-les, une pénalité dispensée n'apparaît nulle part en comptabilité.
 
 L'élève redevient **actif** et réapparaît sur les feuilles d'appel.
 
