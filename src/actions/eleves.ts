@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, siteInScope } from "@/lib/auth-scope";
 import { genererMatricule } from "@/lib/matricule";
-import { estVenuDansLeMois, PENALITE_REINSCRIPTION_MONTANT } from "@/lib/reinscription";
+import { estVenuDansLeMois, PENALITE_REINSCRIPTION_MONTANT, peutDispenserPenalite } from "@/lib/reinscription";
 import { normaliserNumero, validerNumeroTelephone, formaterNumeroAffichage } from "@/lib/telephone";
 import { validerLigneImport, type LigneImportBrute } from "@/lib/import-eleves";
 import type { MoisScolaire, ModePaiement } from "@/lib/constants";
@@ -419,6 +419,14 @@ export interface ReinscrireResultat {
  */
 export async function reinscrireEleve(eleveId: number, input: ReinscrireInput): Promise<ReinscrireResultat> {
   const scope = await getScopeAndAssert();
+
+  // Contrôle AVANT toute écriture : placé plus bas, un refus laissait le
+  // montant dû déjà inséré dans `paiements`/`mois_exoneres` avec l'élève
+  // toujours suspendu (doublon au nouvel essai).
+  if (input.dispensePenalite && !peutDispenserPenalite(scope.role)) {
+    return { error: "Seuls le coordonnateur et le comptable peuvent dispenser de la pénalité de réinscription." };
+  }
+
   const supabaseAdmin = createServiceRoleClient();
 
   const { data: eleve } = await supabaseAdmin
@@ -475,10 +483,6 @@ export async function reinscrireEleve(eleveId: number, input: ReinscrireInput): 
     }
   }
 
-  if (input.dispensePenalite && scope.role !== "coordonnateur") {
-    return { error: "Seul le coordonnateur peut dispenser de la pénalité de réinscription." };
-  }
-
   const appliquerPenalite = !input.dispensePenalite;
   if (appliquerPenalite) {
     const { error: penaliteError } = await supabaseAdmin.from("penalites_reinscription").insert({
@@ -506,7 +510,9 @@ export async function reinscrireEleve(eleveId: number, input: ReinscrireInput): 
 
   const classeNom = (eleve as unknown as { classes: { nom_classe?: string } })?.classes?.nom_classe;
   const classeLabel = classeNom ? `, ${classeNom}` : "";
-  const mentionDispense = input.dispensePenalite ? " (dispense de pénalité accordée)" : "";
+  const mentionDispense = input.dispensePenalite
+    ? ` (dispense de pénalité accordée par ${scope.username})`
+    : "";
 
   await supabaseAdmin.from("notifications").insert({
     site_id: siteId,

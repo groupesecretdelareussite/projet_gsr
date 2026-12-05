@@ -22,7 +22,7 @@ import { HOVER_ONLY_LABEL } from "@/lib/utils";
 import { reinscrireEleve } from "@/actions/eleves";
 import { useUserScope } from "@/hooks/useUserScope";
 import { MODES_PAIEMENT, MODE_PAIEMENT_LABELS, type ModePaiement } from "@/lib/constants";
-import { PENALITE_REINSCRIPTION_MONTANT } from "@/lib/reinscription";
+import { PENALITE_REINSCRIPTION_MONTANT, peutDispenserPenalite } from "@/lib/reinscription";
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -114,7 +114,7 @@ export function ReinscrireDialog({
               </div>
             </dl>
 
-            {scope.role === "coordonnateur" && (
+            {peutDispenserPenalite(scope.role) && (
               <div className="flex items-center gap-2 p-2 bg-emerald-50/50 border border-emerald-100 rounded-lg">
                 <input
                   type="checkbox"
