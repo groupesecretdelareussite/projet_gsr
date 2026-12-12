@@ -9,6 +9,8 @@ import { NotesGrid, type EleveOption, type MatiereOption, type NoteExistante } f
 import { AutoSubmitOnChange } from "@/components/admin/AutoSubmitOnChange";
 import { lireFiltreSiteSuperviseur } from "@/lib/site-filter-cookie";
 import { SEMESTRES, OPTIONS_M, type Semestre } from "@/lib/constants";
+import { ExporterNotesPdfButton } from "@/components/admin/notes/ExporterNotesPdfButton";
+import { peutExporterNotes } from "@/lib/export-notes";
 
 export default async function NotesPage(
   props: {
@@ -94,6 +96,14 @@ export default async function NotesPage(
                 Moyennes
               </Button>
             </Link>
+            {peutExporterNotes(scope.role) && (
+              <ExporterNotesPdfButton
+                siteId={siteIdEffectif ? Number(siteIdEffectif) : null}
+                classeId={classeId ?? null}
+                semestre={semestre}
+                option={searchParams.option && (OPTIONS_M as readonly string[]).includes(searchParams.option) ? searchParams.option : null}
+              />
+            )}
             {scope.role === "coordonnateur" && (
               <Link href="/admin/notes/suivi-moyennes">
                 <Button variant="outline" size="sm">
