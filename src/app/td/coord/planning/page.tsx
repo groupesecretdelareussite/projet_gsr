@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { CalendarClock } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { getUserScope } from "@/lib/auth-scope";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +12,7 @@ import { SemaineActionsTD } from "@/components/td/SemaineActionsTD";
 import { SupprimerCreneauTDButton } from "@/components/td/SupprimerCreneauTDButton";
 import { LibererCreneauTDDialog } from "@/components/td/LibererCreneauTDDialog";
 import { formaterDateTd, formaterDateCourt } from "@/lib/date-utils";
+import { exigerCoordonnateurTD } from "@/lib/td-coord-guard";
 
 interface SemaineRow {
   id: number;
@@ -48,7 +47,8 @@ const STATUT_CRENEAU_BADGE: Record<CreneauRow["statut_creneau"], { label: string
 
 export default async function PlanningTDPage(props: { searchParams: Promise<{ semaine?: string }> }) {
   const searchParams = await props.searchParams;
-  await getUserScope(await createClient());
+  // Audit sécurité 2026-11-30 (E3) : garde AVANT toute lecture (le layout ne protège pas les données).
+  if (!(await exigerCoordonnateurTD())) return null;
   const supabaseAdmin = createServiceRoleClient();
 
   const { data: semaines } = await supabaseAdmin

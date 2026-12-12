@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getUserScope, siteInScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 const SiteIdSchema = z.coerce.number().int().positive();
 
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
     .eq("site_id", siteId)
     .order("ordre");
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: messageErreurPublic(error, "api.classes-by-site.GET") }, { status: 500 });
 
   return NextResponse.json(data);
 }

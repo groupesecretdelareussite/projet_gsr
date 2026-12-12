@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
 import type { Categorie } from "@/lib/actualites";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 const BUCKET = "galerie";
 const TYPES_AUTORISES = ["image/png", "image/jpeg", "image/webp"];
@@ -63,12 +64,12 @@ async function uploaderImages(
     const chemin = `vitrine/actualites/${actualiteId}/${crypto.randomUUID()}.${extension}`;
 
     const { error: uploadError } = await supabaseAdmin.storage.from(BUCKET).upload(chemin, image);
-    if (uploadError) return uploadError.message;
+    if (uploadError) return messageErreurPublic(uploadError, "actualites.uploaderImages", "Échec de l'envoi d'une image.");
 
     const { error: imgError } = await supabaseAdmin
       .from("actualites_images")
       .insert({ actualite_id: actualiteId, storage_path: chemin, ordre });
-    if (imgError) return imgError.message;
+    if (imgError) return messageErreurPublic(imgError, "actualites.uploaderImages");
     ordre++;
   }
   return null;
@@ -117,7 +118,7 @@ export async function creerActualite(formData: FormData): Promise<{ error?: stri
     })
     .select("id")
     .single();
-  if (error || !article) return { error: error?.message ?? "Échec de création de l'article" };
+  if (error || !article) return { error: messageErreurPublic(error, "actualites.creerActualite", "Échec de création de l'article") };
 
   const erreurUpload = await uploaderImages(supabaseAdmin, article.id, images, 0);
   if (erreurUpload) {
@@ -154,7 +155,7 @@ export async function modifierActualite(id: number, formData: FormData): Promise
       a_la_une_jusqu_au: calculerALaUneJusquAu(champs.aLaUne, champs.aLaUneJusquAu),
     })
     .eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "actualites.modifierActualite") };
 
   if (nouvellesImages.length > 0) {
     const { count } = await supabaseAdmin
@@ -183,7 +184,7 @@ export async function supprimerImageActualite(imageId: number): Promise<{ error?
   await supabaseAdmin.storage.from(BUCKET).remove([image.storage_path]);
 
   const { error } = await supabaseAdmin.from("actualites_images").delete().eq("id", imageId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "actualites.supprimerImageActualite") };
 
   revalidateActualites();
   return {};
@@ -199,7 +200,7 @@ export async function supprimerActualite(id: number): Promise<{ error?: string }
   }
 
   const { error } = await supabaseAdmin.from("actualites").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "actualites.supprimerActualite") };
 
   revalidateActualites();
   return {};

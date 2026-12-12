@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 /** §11 GSR_ARCHITECTURE.md — Comptabilité globale, accès coordonnateur + comptable. */
 async function getScopeAndAssert(): Promise<UserScope> {
@@ -39,7 +40,7 @@ export async function creerDepense(input: CreerDepenseInput): Promise<{ error?: 
     saisi_par: scope.userId,
     annee_scolaire_id: input.anneeScolaireId,
   });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "depenses.creerDepense") };
 
   revalidateComptabilitePath();
   return {};
@@ -67,7 +68,7 @@ export async function modifierDepense(input: ModifierDepenseInput): Promise<{ er
       date_depense: input.dateDepense,
     })
     .eq("id", input.id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "depenses.modifierDepense") };
 
   revalidateComptabilitePath();
   return {};
@@ -78,7 +79,7 @@ export async function supprimerDepense(id: number): Promise<{ error?: string }> 
 
   const supabaseAdmin = createServiceRoleClient();
   const { error } = await supabaseAdmin.from("depenses_annexes").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "depenses.supprimerDepense") };
 
   revalidateComptabilitePath();
   return {};
@@ -95,7 +96,7 @@ export async function ajouterCategorie(nom: string): Promise<{ error?: string; i
     .insert({ nom: nom.trim(), systeme: false })
     .select("id")
     .single();
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "depenses.ajouterCategorie") };
 
   revalidateComptabilitePath();
   return { id: data.id };

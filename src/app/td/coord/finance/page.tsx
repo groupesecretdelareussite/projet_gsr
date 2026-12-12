@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { Wallet, Users, CalendarClock, TrendingUp } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { getUserScope } from "@/lib/auth-scope";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { KpiCard } from "@/components/admin/KpiCard";
@@ -10,6 +8,7 @@ import { DataTable, type DataTableColumn } from "@/components/admin/DataTable";
 import { ScrollFadeX } from "@/components/shared/ScrollFadeX";
 import { cn } from "@/lib/utils";
 import { recupererCreneauxRemuneres } from "@/lib/td-remunerations";
+import { exigerCoordonnateurTD } from "@/lib/td-coord-guard";
 
 interface SemaineRow {
   id: number;
@@ -31,7 +30,8 @@ interface CreneauFinance {
  */
 export default async function FinanceTDPage(props: { searchParams: Promise<{ semaine?: string }> }) {
   const searchParams = await props.searchParams;
-  await getUserScope(await createClient());
+  // Audit sécurité 2026-11-30 (E3) : garde AVANT toute lecture (le layout ne protège pas les données).
+  if (!(await exigerCoordonnateurTD())) return null;
   const supabaseAdmin = createServiceRoleClient();
 
   const { data: semaines } = await supabaseAdmin

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, siteInScope, type UserScope } from "@/lib/auth-scope";
 import type { ModePaiement, MoisScolaire, UserRole } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 const ROLES_REGULARISATION = ["coordonnateur", "comptable", "superviseur"] as const;
 
@@ -107,7 +108,7 @@ export async function getElevesSuspendusDefautPaiement(): Promise<{
       .order("nom");
 
     if (elevesErr) {
-      return { error: elevesErr.message };
+      return { error: messageErreurPublic(elevesErr, "regulariser-suspension.getElevesSuspendusDefautPaiement") };
     }
 
     type RawEleveRow = {
@@ -191,8 +192,7 @@ export async function getElevesSuspendusDefautPaiement(): Promise<{
 
     return { data };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Erreur inattendue";
-    return { error: message };
+    return { error: messageErreurPublic(err, "regulariser-suspension.getElevesSuspendusDefautPaiement") };
   }
 }
 
@@ -323,7 +323,7 @@ export async function regulariserSuspension(
   });
 
   if (paiementInsertError) {
-    return { error: `Erreur lors de l'enregistrement du paiement : ${paiementInsertError.message}` };
+    return { error: messageErreurPublic(paiementInsertError, "regulariser-suspension.regulariserSuspension", "Erreur lors de l'enregistrement du paiement.") };
   }
 
   const nouveauResteDu = Math.max(0, resteAvantVersement - input.montantVerse);
@@ -339,7 +339,7 @@ export async function regulariserSuspension(
       .eq("eleve_id", input.eleveId);
 
     if (deleteSuspError) {
-      return { error: `Erreur lors de la levée de suspension : ${deleteSuspError.message}` };
+      return { error: messageErreurPublic(deleteSuspError, "regulariser-suspension.regulariserSuspension", "Erreur lors de la levée de suspension.") };
     }
 
     // b) Réactivation de l'élève
@@ -349,7 +349,7 @@ export async function regulariserSuspension(
       .eq("id", input.eleveId);
 
     if (updateEleveError) {
-      return { error: `Erreur lors de la réactivation de l'élève : ${updateEleveError.message}` };
+      return { error: messageErreurPublic(updateEleveError, "regulariser-suspension.regulariserSuspension", "Erreur lors de la réactivation de l'élève.") };
     }
 
     // c) Notification administrative de rétablissement
@@ -383,7 +383,7 @@ export async function regulariserSuspension(
     .eq("eleve_id", input.eleveId);
 
   if (updateSuspError) {
-    return { error: `Erreur lors de la mise à jour de la dette : ${updateSuspError.message}` };
+    return { error: messageErreurPublic(updateSuspError, "regulariser-suspension.regulariserSuspension", "Erreur lors de la mise à jour de la dette.") };
   }
 
   // Notification d'acompte

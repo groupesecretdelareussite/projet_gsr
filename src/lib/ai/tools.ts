@@ -4,6 +4,7 @@ import type { UserScope } from "@/lib/auth-scope";
 import { siteInScope } from "@/lib/auth-scope";
 import { MOIS_SCOLAIRES } from "@/lib/constants";
 import { chargerDonneesComptables, calculerCaisses } from "@/lib/comptabilite";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 export interface ToolContext {
   /** Client lié à la session (RLS appliquée) — choix par défaut de tous les outils. */
@@ -220,7 +221,7 @@ export async function executeToolCall(
         }
 
         const { data, error } = await query.limit(25).order("nom");
-        if (error) return { error: error.message };
+        if (error) return { error: messageErreurPublic(error, "tools.rechercher_eleves") };
 
         return {
           total: data?.length ?? 0,
@@ -348,7 +349,7 @@ export async function executeToolCall(
         }
 
         const { data: elevesList, error: elError } = await elevesQuery;
-        if (elError) return { error: elError.message };
+        if (elError) return { error: messageErreurPublic(elError, "tools.get_etat_paiements_et_recouvrement") };
 
         const totalEleves = elevesList?.length ?? 0;
         const eleveIds = (elevesList || []).map((e) => e.id);
@@ -368,7 +369,7 @@ export async function executeToolCall(
         }
 
         const { data: paiementsList, error: pError } = await pQuery;
-        if (pError) return { error: pError.message };
+        if (pError) return { error: messageErreurPublic(pError, "tools.get_etat_paiements_et_recouvrement") };
 
         const paiementsParEleve = new Map<number, string[]>();
         let montantTotalPerçu = 0;
@@ -492,7 +493,7 @@ export async function executeToolCall(
         }
 
         const { data, error } = await pQuery.order("date_presence", { ascending: false }).limit(200);
-        if (error) return { error: error.message };
+        if (error) return { error: messageErreurPublic(error, "tools.get_synthese_presences") };
 
         const totalEnregistrements = data?.length ?? 0;
         const totalPresents = (data || []).filter((p) => p.present).length;
@@ -549,7 +550,7 @@ export async function executeToolCall(
         }
 
         const { data, error } = await nQuery.limit(250);
-        if (error) return { error: error.message };
+        if (error) return { error: messageErreurPublic(error, "tools.get_performances_pedagogiques") };
 
         if (!data || data.length === 0) {
           return { message: "Aucune note enregistrée pour ces critères." };
@@ -600,7 +601,7 @@ export async function executeToolCall(
         }
 
         const { data: creneaux, error } = await cQuery;
-        if (error) return { error: error.message };
+        if (error) return { error: messageErreurPublic(error, "tools.get_planning_td") };
 
         const creneauxFormatted = (creneaux || []).map((c: any) => {
           const postulationValidee = (c.postulations || []).find((p: any) => p.statut_validation === "Valide");
@@ -647,6 +648,6 @@ export async function executeToolCall(
         return { error: `Outil inconnu : ${name}` };
     }
   } catch (err: any) {
-    return { error: `Erreur d'exécution de l'outil ${name}: ${err?.message || String(err)}` };
+    return { error: messageErreurPublic(err, `agent-ia.${name}`, `Erreur d'exécution de l'outil ${name}.`) };
   }
 }

@@ -2,7 +2,7 @@
 ### Groupe Secret de la Réussite (GSR) — *Méthode - Rigueur - Discipline*
 *Plateforme de gestion administrative, pédagogique, financière et des Travaux Dirigés*
 
-> **Version à jour au 30 novembre 2026.**
+> **Version à jour au 12 décembre 2026.**
 > Ce guide décrit le fonctionnement réel de la plateforme, écran par écran, sans jargon technique. Il remplace toutes les versions précédentes.
 > Les adresses entre parenthèses (ex. `/admin/eleves/liste`) indiquent la page concernée, pour la retrouver rapidement.
 
@@ -66,10 +66,16 @@ Fortement recommandée pour votre compte. Elle s'active depuis **Mon compte** (`
 2. Entrez le code à 6 chiffres affiché par l'application.
 3. Une **fiche PDF de 5 codes de secours** (format `XXXX-XXXX`) se télécharge automatiquement. **Imprimez-la et rangez-la en lieu sûr.**
 
-Ensuite, à chaque connexion, un écran vous demande le code à 6 chiffres de votre téléphone.
-**Téléphone perdu ou déchargé ?** Sur cet écran, basculez vers la saisie d'un **code de secours**. Chaque code ne sert qu'une seule fois : cochez-le sur votre fiche après usage.
+Ensuite, à chaque connexion, un écran vous demande le code à 6 chiffres de votre téléphone. **Tant que ce code n'est pas saisi, aucune page de l'administration n'est accessible**, même avec le bon mot de passe.
 
-Depuis **Mon compte**, vous pouvez aussi **régénérer** vos codes de secours (les anciens deviennent invalides) ou **désactiver** la 2FA (votre mot de passe est demandé).
+**Téléphone perdu ?** Sur cet écran, basculez vers la saisie d'un **code de secours** de votre fiche. Le code de secours sert à **réinitialiser** votre double authentification :
+1. le lien avec l'ancien téléphone est supprimé, et **tous vos anciens codes de secours deviennent invalides** ;
+2. vous êtes conduit directement sur **Mon compte**, et rien d'autre n'est accessible tant que ce n'est pas fait ;
+3. vous réactivez la 2FA sur votre nouveau téléphone (QR code, puis code à 6 chiffres) et vous recevez une **nouvelle fiche de 5 codes**, à imprimer.
+
+Depuis **Mon compte**, une fois connecté avec votre code à 6 chiffres, vous pouvez aussi **régénérer** vos codes de secours (les anciens deviennent invalides) ou **désactiver** la 2FA. Votre mot de passe est demandé.
+
+> La double authentification reste **facultative**, mais elle est fortement recommandée pour les comptes qui ont accès à l'argent (Coordonnateur, Comptable).
 
 ### 2.3. Protection contre les intrusions
 - **5 erreurs** de mot de passe à la suite depuis une même connexion bloquent les tentatives pendant **15 minutes**.
@@ -87,8 +93,9 @@ Sur l'écran de connexion, cliquez sur **Mot de passe oublié ?** et saisissez v
 - Gérer votre double authentification (voir 2.2).
 - Vous déconnecter.
 
-### 2.7. Un collaborateur a perdu son téléphone ET ses codes de secours
-Dans **Paramètres > Utilisateurs**, utilisez **Réinitialiser la 2FA** sur son compte. Il pourra se reconnecter avec son seul mot de passe, puis réactiver la 2FA sur son nouveau téléphone.
+### 2.7. Un collaborateur a perdu son téléphone
+- **S'il a encore sa fiche de codes de secours** : il se débrouille seul, avec un code de secours (voir 2.2).
+- **S'il a perdu son téléphone ET sa fiche** : dans **Paramètres > Utilisateurs**, utilisez **Réinitialiser la 2FA** sur son compte. Il pourra se reconnecter avec son seul mot de passe, puis réactiver la 2FA sur son nouveau téléphone.
 
 ---
 
@@ -555,8 +562,13 @@ Posez vos questions en français. Exemples :
 
 Page `/portail-parents`.
 
-- **Créer son compte** : le parent saisit le **matricule** de l'enfant et choisit un **mot de passe d'au moins 8 caractères**. Il y a un seul compte par matricule.
+- **Créer son compte**, en deux étapes :
+  1. le parent saisit le **matricule** de l'enfant ;
+  2. il saisit le **numéro de téléphone donné à l'école lors de l'inscription**, puis choisit un **mot de passe d'au moins 8 caractères**. Pour l'aider, le début du numéro attendu s'affiche dans le champ, par exemple `01 97 •• •• ••`.
+
+  Le numéro attendu est le **contact parent 1** de la fiche de l'élève, ou le **contact parent 2** si le 1 est vide. Le matricule seul ne suffit pas : il est imprimé sur les quittances, quelqu'un d'autre pourrait le connaître. Il y a un seul compte par matricule.
 - **Se connecter** : avec le matricule et le mot de passe.
+- **Comptes créés avant la mise à jour de sécurité de cette fonction** (création avec le seul matricule) : à la prochaine connexion, le parent doit **confirmer une fois** ce même numéro avant de voir le tableau de bord. Il ne le refait plus ensuite.
 - **Mot de passe oublié** : le parent vous contacte. Vous le réinitialisez depuis la **fiche de l'élève**, bloc **Compte parent**.
 - **Ce que le parent voit** : la situation de paiement mois par mois (payé, reste dû, exonéré), les présences, et un message si l'enfant est suspendu.
 - **Ce que le parent ne voit pas** : les données des autres élèves, les professeurs, la comptabilité.
@@ -595,10 +607,19 @@ C'est normal et autorisé. Son solde est conservé d'une année à l'autre. Trai
 Dans la **Caisse courante**, qui ne repart pas à zéro. Une dépense faite avec cet argent se note normalement, sur l'année en cours. Pour voir le bilan de l'année précédente, choisissez-la dans le filtre : la **Synthèse** l'affichera.
 
 ### « Un collaborateur a perdu son téléphone de double authentification »
-**Paramètres > Utilisateurs > Réinitialiser la 2FA**. Il se reconnecte avec son mot de passe et réactive la 2FA sur son nouveau téléphone.
+- S'il a sa fiche de codes de secours : il utilise un code, puis réactive la 2FA sur son nouveau téléphone (le système l'y oblige).
+- Sinon : **Paramètres > Utilisateurs > Réinitialiser la 2FA**. Il se reconnecte avec son mot de passe et réactive la 2FA sur son nouveau téléphone.
 
 ### « Vous avez perdu votre propre téléphone de double authentification »
-Sur l'écran du code, passez en mode **code de secours** et utilisez un code de votre fiche PDF. Puis, dans **Mon compte**, désactivez et réactivez la 2FA sur le nouveau téléphone, et **régénérez vos codes de secours**.
+1. Sur l'écran du code, passez en mode **code de secours** et saisissez un code de votre fiche PDF.
+2. Vous arrivez sur **Mon compte** : activez la 2FA sur votre nouveau téléphone.
+3. **Imprimez la nouvelle fiche de codes** et détruisez l'ancienne, qui ne vaut plus rien.
+
+### « Un parent n'arrive pas à créer son compte (numéro refusé) »
+1. Ouvrez la **fiche de l'élève** et regardez les contacts parents. Le numéro attendu est le **contact parent 1**, ou le contact 2 si le 1 est vide.
+2. Si le parent a changé de numéro, ou si le numéro enregistré est faux : **Modifier** la fiche de l'élève et corrigez le contact. Le parent peut réessayer aussitôt.
+3. Après plusieurs erreurs, les essais sont bloqués 15 minutes : il suffit d'attendre.
+4. Si le parent dit que **le compte existe déjà** alors qu'il ne l'a jamais créé, quelqu'un d'autre l'a peut-être créé avant lui : réinitialisez le mot de passe depuis la fiche de l'élève (bloc **Compte parent**) et donnez-le au parent.
 
 ### « Un élève change de site »
 Fiche de l'élève, **Modifier** : choisissez la nouvelle classe sur le nouveau site. Son historique le suit et son matricule ne change pas.
@@ -606,4 +627,4 @@ Fiche de l'élève, **Modifier** : choisissez la nouvelle classe sur le nouveau 
 ---
 
 > **Groupe Secret de la Réussite — Méthode - Rigueur - Discipline**
-> Guide de référence de la plateforme GSR, à jour au 30 novembre 2026.
+> Guide de référence de la plateforme GSR, à jour au 12 décembre 2026.

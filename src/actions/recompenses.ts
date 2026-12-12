@@ -6,6 +6,7 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, siteInScope, type UserScope } from "@/lib/auth-scope";
 import type { UserRole } from "@/lib/constants";
 import type { TypeGainRecompense } from "@/lib/recompenses";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 const ROLES_RECOMPENSES: UserRole[] = ["coordonnateur", "comptable", "superviseur"];
 
@@ -116,7 +117,7 @@ export async function payerRecompensesEleve(input: PayerRecompensesEleveInput): 
 
   const { error: recompensesError } = await supabaseAdmin.from("recompenses").insert(recompensesRows);
   if (recompensesError) {
-    return { error: recompensesError.message };
+    return { error: messageErreurPublic(recompensesError, "recompenses.payerRecompensesEleve") };
   }
 
   revalidateRecompensesPaths();

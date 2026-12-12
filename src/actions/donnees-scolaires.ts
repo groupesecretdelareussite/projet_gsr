@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 async function getScopeAndAssert(): Promise<UserScope> {
   const supabase = await createClient();
@@ -44,7 +45,7 @@ export async function creerSite(input: CreerSiteInput): Promise<{ error?: string
   const { error } = await supabaseAdmin
     .from("sites")
     .insert({ nom_site: input.nomSite, initiale: input.initiale.toUpperCase() });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "donnees-scolaires.creerSite") };
 
   revalidateDonneesScolairesPath();
   return {};
@@ -64,7 +65,7 @@ export async function modifierSite(input: ModifierSiteInput): Promise<{ error?: 
     .from("sites")
     .update({ nom_site: input.nomSite, initiale: input.initiale.toUpperCase() })
     .eq("id", input.id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "donnees-scolaires.modifierSite") };
 
   revalidateDonneesScolairesPath();
   return {};
@@ -88,7 +89,7 @@ export async function supprimerSite(id: number): Promise<{ error?: string }> {
   }
 
   const { error } = await supabaseAdmin.from("sites").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "donnees-scolaires.supprimerSite") };
 
   revalidateDonneesScolairesPath();
   return {};
@@ -120,7 +121,7 @@ export async function creerClasse(input: CreerClasseInput): Promise<{ error?: st
     })
     .select("id")
     .single();
-  if (error || !classe) return { error: error?.message ?? "Échec de création de la classe" };
+  if (error || !classe) return { error: messageErreurPublic(error, "donnees-scolaires.creerClasse", "Échec de création de la classe") };
 
   // Le verrou de période (§12.11) ne porte que sur l'UPDATE de montant, jamais
   // sur l'INSERT — une nouvelle classe peut toujours recevoir son tarif initial.
@@ -129,7 +130,7 @@ export async function creerClasse(input: CreerClasseInput): Promise<{ error?: st
     .insert({ classe_id: classe.id, montant: input.tarifTd });
   if (fraisError) {
     await supabaseAdmin.from("classes").delete().eq("id", classe.id);
-    return { error: fraisError.message };
+    return { error: messageErreurPublic(fraisError, "donnees-scolaires.creerClasse") };
   }
 
   revalidateDonneesScolairesPath();
@@ -156,7 +157,7 @@ export async function modifierClasse(input: ModifierClasseInput): Promise<{ erro
       classe_suivante_id: input.classeSuivanteId,
     })
     .eq("id", input.id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "donnees-scolaires.modifierClasse") };
 
   // N'émet l'UPDATE sur `montant` que si la valeur change réellement — le
   // trigger `trg_frais_td_lock_period` se déclenche dès que la colonne est
@@ -176,7 +177,7 @@ export async function modifierClasse(input: ModifierClasseInput): Promise<{ erro
       if (estErreurVerrouTarif(fraisError)) {
         return { error: "Tarif verrouillé pendant l'année scolaire en cours — modifiable uniquement en période de vacances." };
       }
-      return { error: fraisError.message };
+      return { error: messageErreurPublic(fraisError, "donnees-scolaires.modifierClasse") };
     }
   }
 
@@ -201,7 +202,7 @@ export async function supprimerClasse(id: number): Promise<{ error?: string }> {
   }
 
   const { error } = await supabaseAdmin.from("classes").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "donnees-scolaires.supprimerClasse") };
 
   revalidateDonneesScolairesPath();
   return {};

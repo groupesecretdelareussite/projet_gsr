@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
 import type { UserRole } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 async function getScopeAndAssert(): Promise<UserScope> {
   const supabase = await createClient();
@@ -45,7 +46,7 @@ export async function creerUtilisateur(input: CreerUtilisateurInput): Promise<{ 
   });
 
   if (authError || !authUser.user) {
-    return { error: authError?.message ?? "Échec de création du compte" };
+    return { error: messageErreurPublic(authError, "utilisateurs.creerUtilisateur", "Échec de création du compte") };
   }
 
   const { error: insertError } = await supabaseAdmin.from("users").insert({
@@ -59,7 +60,7 @@ export async function creerUtilisateur(input: CreerUtilisateurInput): Promise<{ 
 
   if (insertError) {
     await supabaseAdmin.auth.admin.deleteUser(authUser.user.id);
-    return { error: insertError.message };
+    return { error: messageErreurPublic(insertError, "utilisateurs.creerUtilisateur") };
   }
 
   if (input.role === "superviseur" && input.siteIds && input.siteIds.length > 0) {
@@ -69,7 +70,7 @@ export async function creerUtilisateur(input: CreerUtilisateurInput): Promise<{ 
       p_user_id: authUser.user.id,
       p_site_ids: input.siteIds,
     });
-    if (rpcError) return { error: rpcError.message };
+    if (rpcError) return { error: messageErreurPublic(rpcError, "utilisateurs.creerUtilisateur") };
   }
 
   revalidateUtilisateursPath();
@@ -105,7 +106,7 @@ export async function modifierUtilisateur(input: ModifierUtilisateurInput): Prom
     })
     .eq("id", input.id);
 
-  if (updateError) return { error: updateError.message };
+  if (updateError) return { error: messageErreurPublic(updateError, "utilisateurs.modifierUtilisateur") };
 
   if (input.role === "superviseur") {
     const supabase = await createClient();
@@ -113,10 +114,10 @@ export async function modifierUtilisateur(input: ModifierUtilisateurInput): Prom
       p_user_id: input.id,
       p_site_ids: input.siteIds ?? [],
     });
-    if (rpcError) return { error: rpcError.message };
+    if (rpcError) return { error: messageErreurPublic(rpcError, "utilisateurs.modifierUtilisateur") };
   } else {
     const { error: deleteError } = await supabaseAdmin.from("user_sites").delete().eq("user_id", input.id);
-    if (deleteError) return { error: deleteError.message };
+    if (deleteError) return { error: messageErreurPublic(deleteError, "utilisateurs.modifierUtilisateur") };
   }
 
   revalidateUtilisateursPath();
@@ -131,7 +132,7 @@ export async function reinitialiserMotDePasseUtilisateur(
   const supabaseAdmin = createServiceRoleClient();
 
   const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password: nouveauMdp });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "utilisateurs.reinitialiserMotDePasseUtilisateur") };
 
   return {};
 }
@@ -143,7 +144,7 @@ export async function desactiverUtilisateur(userId: string): Promise<{ error?: s
 
   const supabaseAdmin = createServiceRoleClient();
   const { error } = await supabaseAdmin.from("users").update({ actif: false }).eq("id", userId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "utilisateurs.desactiverUtilisateur") };
 
   await supabaseAdmin.auth.admin.signOut(userId, "global");
 
@@ -156,7 +157,7 @@ export async function reactiverUtilisateur(userId: string): Promise<{ error?: st
   const supabaseAdmin = createServiceRoleClient();
 
   const { error } = await supabaseAdmin.from("users").update({ actif: true }).eq("id", userId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "utilisateurs.reactiverUtilisateur") };
 
   revalidateUtilisateursPath();
   return {};
@@ -173,7 +174,7 @@ export async function supprimerUtilisateur(userId: string): Promise<{ error?: st
     if (estErreurCleEtrangere(deleteError)) {
       return { error: "Ce compte a un historique d'actions (paiements, suspensions…) — désactivez-le plutôt que de le supprimer." };
     }
-    return { error: deleteError.message };
+    return { error: messageErreurPublic(deleteError, "utilisateurs.supprimerUtilisateur") };
   }
 
   await supabaseAdmin.auth.admin.deleteUser(userId);
@@ -192,7 +193,7 @@ export async function reinitialiserMfaUtilisateur(userId: string): Promise<{ err
   const supabaseAdmin = createServiceRoleClient();
 
   const { data: factors, error: listError } = await supabaseAdmin.auth.admin.mfa.listFactors({ userId });
-  if (listError) return { error: listError.message };
+  if (listError) return { error: messageErreurPublic(listError, "utilisateurs.reinitialiserMfaUtilisateur") };
 
   for (const factor of factors?.factors ?? []) {
     await supabaseAdmin.auth.admin.mfa.deleteFactor({ id: factor.id, userId });

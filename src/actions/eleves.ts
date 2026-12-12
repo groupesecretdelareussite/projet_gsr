@@ -10,6 +10,7 @@ import { estVenuDansLeMois, PENALITE_REINSCRIPTION_MONTANT, peutDispenserPenalit
 import { normaliserNumero, validerNumeroTelephone, formaterNumeroAffichage } from "@/lib/telephone";
 import { validerLigneImport, type LigneImportBrute } from "@/lib/import-eleves";
 import type { MoisScolaire, ModePaiement } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 const ROLES_GESTION_ELEVES = ["coordonnateur", "comptable", "superviseur"] as const;
 
@@ -117,7 +118,7 @@ export async function inscrireEleve(
     statut: "actif",
   });
 
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "eleves.inscrireEleve") };
 
   revalidatePath("/admin/eleves/liste");
   return { matricule };
@@ -175,7 +176,7 @@ export async function modifierEleve(input: ModifierEleveInput): Promise<{ error?
     })
     .eq("id", input.id);
 
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "eleves.modifierEleve") };
 
   revalidatePath("/admin/eleves/liste");
   revalidatePath("/admin/eleves/suspendus");
@@ -371,7 +372,7 @@ export async function suspendreEleve(
     .from("eleves")
     .update({ statut: "suspendu" })
     .eq("id", eleveId);
-  if (updateError) return { error: updateError.message };
+  if (updateError) return { error: messageErreurPublic(updateError, "eleves.suspendreEleve") };
 
   const { error: insertError } = await supabaseAdmin.from("eleves_suspendus").insert({
     eleve_id: eleveId,
@@ -382,7 +383,7 @@ export async function suspendreEleve(
     suspendu_par: scope.userId,
     annee_scolaire_id: anneeEnCours.id,
   });
-  if (insertError) return { error: insertError.message };
+  if (insertError) return { error: messageErreurPublic(insertError, "eleves.suspendreEleve") };
 
   await supabaseAdmin.from("notifications").insert({
     site_id: siteId,
@@ -470,7 +471,7 @@ export async function reinscrireEleve(eleveId: number, input: ReinscrireInput): 
         annee_scolaire_id: suspension.annee_scolaire_id,
         enregistre_par: scope.userId,
       });
-      if (paiementError) return { error: paiementError.message };
+      if (paiementError) return { error: messageErreurPublic(paiementError, "eleves.reinscrireEleve") };
     } else {
       moisExonere = mois;
       const { error: exonereError } = await supabaseAdmin.from("mois_exoneres").insert({
@@ -479,7 +480,7 @@ export async function reinscrireEleve(eleveId: number, input: ReinscrireInput): 
         annee_scolaire_id: suspension.annee_scolaire_id,
         exonere_par: scope.userId,
       });
-      if (exonereError) return { error: exonereError.message };
+      if (exonereError) return { error: messageErreurPublic(exonereError, "eleves.reinscrireEleve") };
     }
   }
 
@@ -493,20 +494,20 @@ export async function reinscrireEleve(eleveId: number, input: ReinscrireInput): 
       enregistre_par: scope.userId,
       annee_scolaire_id: suspension.annee_scolaire_id,
     });
-    if (penaliteError) return { error: penaliteError.message };
+    if (penaliteError) return { error: messageErreurPublic(penaliteError, "eleves.reinscrireEleve") };
   }
 
   const { error: updateError } = await supabaseAdmin
     .from("eleves")
     .update({ statut: "actif" })
     .eq("id", eleveId);
-  if (updateError) return { error: updateError.message };
+  if (updateError) return { error: messageErreurPublic(updateError, "eleves.reinscrireEleve") };
 
   const { error: deleteError } = await supabaseAdmin
     .from("eleves_suspendus")
     .delete()
     .eq("eleve_id", eleveId);
-  if (deleteError) return { error: deleteError.message };
+  if (deleteError) return { error: messageErreurPublic(deleteError, "eleves.reinscrireEleve") };
 
   const classeNom = (eleve as unknown as { classes: { nom_classe?: string } })?.classes?.nom_classe;
   const classeLabel = classeNom ? `, ${classeNom}` : "";
@@ -680,7 +681,7 @@ export async function supprimerEleves(
     .select("eleve_id, montant_paye, mois_souscription")
     .in("eleve_id", eleveIds);
 
-  if (paiementsError) return { error: paiementsError.message };
+  if (paiementsError) return { error: messageErreurPublic(paiementsError, "eleves.supprimerEleves") };
 
   if (paiementsExistants && paiementsExistants.length > 0) {
     const elevesAvecPaiementsIds = new Set(paiementsExistants.map((p) => p.eleve_id));
@@ -711,7 +712,7 @@ export async function supprimerEleves(
   const idsASupprimer = eleves.map((e) => e.id);
   const { error: deleteError } = await supabaseAdmin.from("eleves").delete().in("id", idsASupprimer);
 
-  if (deleteError) return { error: deleteError.message };
+  if (deleteError) return { error: messageErreurPublic(deleteError, "eleves.supprimerEleves") };
 
   // 5. Audit & Notifications
   const sitesConcernes = Array.from(

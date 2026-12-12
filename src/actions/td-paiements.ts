@@ -12,64 +12,8 @@ import {
   MONTANT_MINIMUM_RETRAIT,
   type ReseauMoMo,
 } from "@/lib/td-finances";
-
-export interface SoldeProfesseurTD {
-  totalGainsClotures: number;
-  totalRetraitsPayes: number;
-  montantEnAttente: number;
-  soldeDisponible: number;
-}
-
-/**
- * Calcule le solde en temps réel d'un professeur :
- * Solde = Gains des séances clôturées - Retraits déjà payés - Demandes en cours de traitement.
- */
-export async function recupererSoldeEtGainsProfesseur(
-  professeurId: number
-): Promise<SoldeProfesseurTD> {
-  const supabaseAdmin = createServiceRoleClient();
-
-  // 1. Récupérer toutes les séances validées du professeur dont la semaine est clôturée
-  const { data: postulations } = await supabaseAdmin
-    .schema("td")
-    .from("postulations")
-    .select("creneau_id, creneaux!inner(montant_prevu, semaines!inner(statut))")
-    .eq("professeur_id", professeurId)
-    .eq("statut_validation", "Valide")
-    .eq("creneaux.semaines.statut", "cloturee");
-
-  const totalGainsClotures = (postulations ?? []).reduce((sum, p) => {
-    const creneau = p.creneaux as unknown as { montant_prevu: number } | null;
-    return sum + Number(creneau?.montant_prevu ?? 0);
-  }, 0);
-
-  // 2. Récupérer l'historique des demandes de retrait du professeur
-  const { data: demandes } = await supabaseAdmin
-    .schema("td")
-    .from("demandes_retrait")
-    .select("montant_demande, statut")
-    .eq("professeur_id", professeurId);
-
-  let totalRetraitsPayes = 0;
-  let montantEnAttente = 0;
-
-  for (const d of demandes ?? []) {
-    if (d.statut === "paye") {
-      totalRetraitsPayes += Number(d.montant_demande);
-    } else if (d.statut === "en_attente") {
-      montantEnAttente += Number(d.montant_demande);
-    }
-  }
-
-  const soldeDisponible = Math.max(0, totalGainsClotures - totalRetraitsPayes - montantEnAttente);
-
-  return {
-    totalGainsClotures,
-    totalRetraitsPayes,
-    montantEnAttente,
-    soldeDisponible,
-  };
-}
+import { recupererSoldeEtGainsProfesseur } from "@/lib/td-solde";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 export interface DemanderRetraitInput {
   montant: number;
@@ -168,7 +112,7 @@ export async function demanderRetraitProfTD(
   });
 
   if (insertError) {
-    return { error: insertError.message };
+    return { error: messageErreurPublic(insertError, "td-paiements.demanderRetraitProfTD") };
   }
 
   revalidatePath("/td/prof/gains");
@@ -225,7 +169,7 @@ export async function validerPaiementProfTD(
     .eq("id", demandeId);
 
   if (updateError) {
-    return { error: updateError.message };
+    return { error: messageErreurPublic(updateError, "td-paiements.validerPaiementProfTD") };
   }
 
   revalidatePath("/td/coord/paiements");
@@ -281,7 +225,7 @@ export async function rejeterDemandeRetraitProfTD(
     .eq("id", demandeId);
 
   if (updateError) {
-    return { error: updateError.message };
+    return { error: messageErreurPublic(updateError, "td-paiements.rejeterDemandeRetraitProfTD") };
   }
 
   revalidatePath("/td/coord/paiements");

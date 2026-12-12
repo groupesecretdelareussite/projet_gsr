@@ -9,6 +9,7 @@ import { getTdProfesseurSession } from "@/lib/session-td";
 import { tropDeTentatives, enregistrerTentative, extraireIpClient } from "@/lib/brute-force";
 import { normaliserNumero, validerNumeroTelephone } from "@/lib/telephone";
 import { envoyerEmailReinitialisationProf } from "@/lib/email";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 /**
  * §10.1 GSR_ARCHITECTURE.md — branche "Professeur" du sélecteur /td/login,
@@ -128,7 +129,7 @@ export async function changerMonMotDePasseProf(ancienMdp: string, nouveauMdp: st
     .eq("id", session.professeurId);
 
   if (updateErr) {
-    return { error: updateErr.message };
+    return { error: messageErreurPublic(updateErr, "auth-td.changerMonMotDePasseProf") };
   }
 
   return {};
@@ -251,7 +252,7 @@ export async function modifierMonProfilProf(input: ModifierMonProfilProfInput): 
     .eq("id", session.professeurId);
 
   if (updateErr) {
-    return { error: updateErr.message };
+    return { error: messageErreurPublic(updateErr, "auth-td.modifierMonProfilProf") };
   }
 
   session.nom = nom;
@@ -412,7 +413,7 @@ export async function reinitialiserMotDePasseAvecTokenProfTD(
 
   if (updateErr) {
     console.error("[AUTH TD] Erreur mise à jour mot de passe prof :", updateErr.message);
-    return { error: updateErr.message };
+    return { error: messageErreurPublic(updateErr, "auth-td.reinitialiserMotDePasseAvecTokenProfTD") };
   }
 
   return {};

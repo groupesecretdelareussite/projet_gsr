@@ -1,13 +1,12 @@
 import { Gavel } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { getUserScope } from "@/lib/auth-scope";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { ArbitrageButtonTD } from "@/components/td/ArbitrageButtonTD";
 import { AffecterProfesseurDirectTDDialog, type ProfesseurOptionTD } from "@/components/td/AffecterProfesseurDirectTDDialog";
 import { formaterDateTd } from "@/lib/date-utils";
+import { exigerCoordonnateurTD } from "@/lib/td-coord-guard";
 
 interface CreneauRow {
   id: number;
@@ -28,7 +27,8 @@ interface PostulationRow {
 
 /** §10.4 GSR_ARCHITECTURE.md — créneaux publiés encore ouverts, avec au moins une candidature à trancher. */
 export default async function ArbitrageTDPage() {
-  await getUserScope(await createClient());
+  // Audit sécurité 2026-11-30 (E3) : garde AVANT toute lecture (le layout ne protège pas les données).
+  if (!(await exigerCoordonnateurTD())) return null;
   const supabaseAdmin = createServiceRoleClient();
 
   const [{ data: creneaux }, { data: classes }, { data: matieres }, { data: professeurs }] = await Promise.all([

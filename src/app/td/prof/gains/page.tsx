@@ -3,7 +3,7 @@ import { getTdProfesseurSession } from "@/lib/session-td";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { getStatutFenetreRetrait } from "@/lib/td-finances";
-import { recupererSoldeEtGainsProfesseur } from "@/actions/td-paiements";
+import { recupererSoldeEtGainsProfesseur } from "@/lib/td-solde";
 import { GainsProfView } from "@/components/td/GainsProfView";
 import type { DemandeRetraitProfItem } from "@/components/td/DemandeRetraitProfForm";
 

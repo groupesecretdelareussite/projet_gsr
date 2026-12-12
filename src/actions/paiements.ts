@@ -6,6 +6,7 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, siteInScope, type UserScope } from "@/lib/auth-scope";
 import { resteAPayer, genererNumeroQuittanceMultiMois } from "@/lib/paiements";
 import { MOIS_SCOLAIRES, type MoisScolaire, type ModePaiement, type UserRole } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 const ROLES_PAIEMENTS = ["coordonnateur", "comptable", "superviseur"] as const;
 const ROLES_SUPPRESSION = ["coordonnateur", "comptable"] as const;
@@ -249,7 +250,7 @@ export async function enregistrerPaiement(
 
   // Si l'erreur RPC est une erreur de validation/domaine retournée directement par la fonction
   if (rpcError && rpcError.message && !rpcError.message.includes("Could not find the function")) {
-    return { error: rpcError.message };
+    return { error: messageErreurPublic(rpcError, "paiements.enregistrerPaiement") };
   }
 
   // 2. Fallback applicatif si la fonction SQL n'est pas encore appliquée sur l'environnement de base de données
@@ -305,7 +306,7 @@ export async function enregistrerPaiement(
     enregistre_par: scope.userId,
   });
 
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "paiements.enregistrerPaiement") };
 
   const { data: paiementsApres } = await supabaseAdmin
     .from("paiements")
@@ -457,7 +458,7 @@ export async function enregistrerPaiementMultiMois(
     .insert(paiementsAInserer)
     .select("id, montant_paye, date_paiement, mode_paiement, mois_souscription");
 
-  if (insertError) return { error: insertError.message };
+  if (insertError) return { error: messageErreurPublic(insertError, "paiements.enregistrerPaiementMultiMois") };
 
   // Règle promotionnelle :
   // 3 mois payés -> 1 mois offert (le suivant)
@@ -626,10 +627,10 @@ export async function supprimerPaiement(
     admin_id: scope.userId,
     motif: motif.trim(),
   });
-  if (insertError) return { error: insertError.message };
+  if (insertError) return { error: messageErreurPublic(insertError, "paiements.supprimerPaiement") };
 
   const { error: deleteError } = await supabaseAdmin.from("paiements").delete().eq("id", paiementId);
-  if (deleteError) return { error: deleteError.message };
+  if (deleteError) return { error: messageErreurPublic(deleteError, "paiements.supprimerPaiement") };
 
   // Vérifier et révoquer les éventuels mois offerts promotionnels (multi-mois) si le critère n'est plus rempli
   let detailPromo = "";
@@ -699,7 +700,7 @@ export async function enregistrerRelanceWhatsapp(
     contact_parent: contactParent,
     envoye_par: scope.userId,
   });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "paiements.enregistrerRelanceWhatsapp") };
 
   revalidatePath("/admin/paiements/en-retard");
   return {};

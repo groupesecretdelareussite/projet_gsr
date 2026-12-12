@@ -1,15 +1,15 @@
 import { CheckCircle2, Calendar } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { getUserScope } from "@/lib/auth-scope";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { DataTable, type DataTableColumn } from "@/components/admin/DataTable";
 import { TdConfigTabs } from "@/components/td/TdConfigTabs";
 import { DetailInscriptionDialog, type DemandeInscription } from "@/components/td/DetailInscriptionDialog";
+import { exigerCoordonnateurTD } from "@/lib/td-coord-guard";
 
 export default async function InscriptionsEnAttentePage() {
-  await getUserScope(await createClient());
+  // Audit sécurité 2026-11-30 (E3) : garde AVANT toute lecture (le layout ne protège pas les données).
+  if (!(await exigerCoordonnateurTD())) return null;
   const supabaseAdmin = createServiceRoleClient();
 
   const [{ data: professeurs }, { data: zones }, { data: matieres }] = await Promise.all([
