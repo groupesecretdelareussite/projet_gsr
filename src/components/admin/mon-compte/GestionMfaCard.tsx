@@ -40,6 +40,7 @@ export function GestionMfaCard() {
     actif: boolean;
     dateActivation?: string;
     codesRestants: number;
+    reactivationRequise?: boolean;
   } | null>(null);
   const [chargement, setChargement] = useState(true);
 
@@ -201,6 +202,17 @@ export function GestionMfaCard() {
         Protégez votre compte avec Google Authenticator (TOTP). Un code temporaire à 6 chiffres sera
         requis à chaque connexion, rendant votre compte invulnérable au vol de mot de passe seul.
       </p>
+
+      {!chargement && !statut?.actif && statut?.reactivationRequise && (
+        <div role="alert" className="mb-5 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 leading-relaxed">
+          <p className="font-semibold mb-1">Réactivez votre double authentification</p>
+          <p>
+            Vous vous êtes connecté avec un code de secours : la double authentification de votre ancien téléphone a
+            été supprimée et vos anciens codes de secours ne sont plus valables. Activez-la sur votre nouveau téléphone
+            ci-dessous pour accéder de nouveau à l&apos;administration.
+          </p>
+        </div>
+      )}
 
       {statut?.actif ? (
         <div className="space-y-4">

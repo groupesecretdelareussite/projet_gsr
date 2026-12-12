@@ -1,10 +1,34 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { tropDeTentatives, enregistrerTentative, extraireIpClient } from "@/lib/brute-force";
 import { ADMIN_ACTIVITY_COOKIE, ADMIN_ACTIVITY_COOKIE_OPTIONS } from "@/lib/admin-activity-cookie";
+import { getUserScope } from "@/lib/auth-scope";
+import { etat2FASession, estSessionDeRecuperation, DRAPEAU_REACTIVER_2FA } from "@/lib/mfa-aal";
+
+/** Message renvoyé quand une action 2FA sensible est tentée avec le mot de passe seul (session AAL1). */
+const ERREUR_2FA_NON_VALIDEE = "Validez d'abord votre double authentification (code à 6 chiffres).";
+
+/**
+ * Re-vérifie le mot de passe d'un agent SANS toucher à sa session : un
+ * `signInWithPassword` sur le client de session remplacerait la session AAL2
+ * courante par une nouvelle session AAL1 (mot de passe seul), et l'agent
+ * serait aussitôt renvoyé vers l'écran 2FA. Client jetable, sans stockage ;
+ * la session créée pour la vérification est immédiatement révoquée (portée
+ * locale : les autres sessions de l'agent ne sont pas touchées).
+ */
+async function verifierMotDePasse(email: string, motDePasse: string): Promise<boolean> {
+  const client = createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { error } = await client.auth.signInWithPassword({ email, password: motDePasse });
+  if (error) return false;
+  await client.auth.signOut({ scope: "local" });
+  return true;
+}
 
 function getAppBaseUrl(): string {
   if (process.env.NEXT_PUBLIC_APP_URL) {
@@ -26,6 +50,7 @@ import {
   hacherCodeSecours,
   verifierCodeSecoursHash,
 } from "@/lib/mfa";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 /**
  * §5.1 GSR_ARCHITECTURE.md — l'écran /admin/login ne demande que
@@ -111,7 +136,7 @@ export async function verifierCodeMfa(code: string): Promise<{ error?: string; s
 
   const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
   if (factorsError) {
-    return { error: factorsError.message };
+    return { error: messageErreurPublic(factorsError, "auth.verifierCodeMfa") };
   }
 
   const verifiedFactor = factors?.totp?.find((f) => f.status === "verified");
@@ -139,8 +164,16 @@ export async function verifierCodeMfa(code: string): Promise<{ error?: string; s
 
 /**
  * Valide un code de secours (backup code) à usage unique issu de la fiche PDF.
+ *
+ * Audit sécurité 2026-11-30 (E1) : un code de secours sert quand le téléphone
+ * est perdu. Supabase ne connaît pas ces codes (fonction propre à GSR) et ne
+ * peut donc pas faire passer la session en AAL2. Un code valide RÉINITIALISE
+ * la 2FA : l'ancien facteur TOTP (téléphone perdu) est supprimé, les codes
+ * restants sont invalidés, et le drapeau `doit_reactiver_2fa` oblige l'agent
+ * à réactiver la 2FA sur son nouveau téléphone avant toute autre page
+ * (cf. proxy.ts). Sans facteur actif, la session AAL1 redevient légitime.
  */
-export async function verifierCodeSecours(code: string): Promise<{ error?: string; success?: boolean; codesRestants?: number }> {
+export async function verifierCodeSecours(code: string): Promise<{ error?: string; success?: boolean; reactivationRequise?: boolean }> {
   const cleanCode = code?.trim();
   if (!cleanCode) {
     return { error: "Veuillez saisir un code de secours." };
@@ -169,7 +202,7 @@ export async function verifierCodeSecours(code: string): Promise<{ error?: strin
     .eq("utilise", false);
 
   if (dbError) {
-    return { error: dbError.message };
+    return { error: messageErreurPublic(dbError, "auth.verifierCodeSecours") };
   }
 
   let matchingRow = null;
@@ -187,17 +220,38 @@ export async function verifierCodeSecours(code: string): Promise<{ error?: strin
 
   await enregistrerTentative(supabaseAdmin, user.id, "admin", true, ip);
 
-  // Consommer le code (usage unique strict)
+  // Consommer le code (usage unique strict), puis invalider tous les autres :
+  // ils étaient liés à la 2FA qu'on réinitialise ici.
   await supabaseAdmin
     .from("mfa_backup_codes")
     .update({ utilise: true, utilise_le: new Date().toISOString() })
     .eq("id", matchingRow.id);
 
+  // Supprimer le(s) facteur(s) TOTP de l'ancien téléphone.
+  const { data: utilisateurAdmin, error: lectureError } = await supabaseAdmin.auth.admin.getUserById(user.id);
+  if (lectureError || !utilisateurAdmin?.user) {
+    return { error: "Impossible de réinitialiser la double authentification. Réessayez." };
+  }
+  for (const facteur of utilisateurAdmin.user.factors ?? []) {
+    const { error: suppressionError } = await supabaseAdmin.auth.admin.mfa.deleteFactor({
+      id: facteur.id,
+      userId: user.id,
+    });
+    if (suppressionError) {
+      return { error: "Impossible de réinitialiser la double authentification. Réessayez." };
+    }
+  }
+  await supabaseAdmin.from("mfa_backup_codes").delete().eq("user_id", user.id);
+
+  // Réactivation obligatoire (app_metadata : modifiable uniquement côté serveur).
+  await supabaseAdmin.auth.admin.updateUserById(user.id, {
+    app_metadata: { ...(utilisateurAdmin.user.app_metadata ?? {}), [DRAPEAU_REACTIVER_2FA]: true },
+  });
+
   const c = await cookies();
   c.set(ADMIN_ACTIVITY_COOKIE, "1", ADMIN_ACTIVITY_COOKIE_OPTIONS);
 
-  const codesRestants = Math.max(0, (backupRows?.length ?? 1) - 1);
-  return { success: true, codesRestants };
+  return { success: true, reactivationRequise: true };
 }
 
 /**
@@ -219,6 +273,12 @@ export async function initierEnrolementMfa(): Promise<{
     return { error: "Non authentifié" };
   }
 
+  // Avec le seul mot de passe, on ne doit pas pouvoir lier un nouveau
+  // téléphone à un compte dont la 2FA est déjà active.
+  if ((await etat2FASession(supabase, user)).verificationRequise) {
+    return { error: ERREUR_2FA_NON_VALIDEE };
+  }
+
   // Nettoyer d'éventuels facteurs non vérifiés issus d'essais précédents annulés
   const { data: factors } = await supabase.auth.mfa.listFactors();
   for (const f of factors?.totp ?? []) {
@@ -234,7 +294,7 @@ export async function initierEnrolementMfa(): Promise<{
   });
 
   if (error || !data) {
-    return { error: error?.message ?? "Échec de l'enrôlement 2FA" };
+    return { error: messageErreurPublic(error, "auth.initierEnrolementMfa", "Échec de l'enrôlement 2FA") };
   }
 
   return {
@@ -296,6 +356,13 @@ export async function validerEnrolementMfa(
     return { error: "2FA activé mais erreur lors de la génération des codes de secours." };
   }
 
+  // 2FA réactivée : lever l'obligation posée après un code de secours.
+  if (user.app_metadata?.[DRAPEAU_REACTIVER_2FA]) {
+    await supabaseAdmin.auth.admin.updateUserById(user.id, {
+      app_metadata: { ...user.app_metadata, [DRAPEAU_REACTIVER_2FA]: false },
+    });
+  }
+
   return { backupCodes: plainCodes };
 }
 
@@ -306,6 +373,8 @@ export async function obtenirStatutMfa(): Promise<{
   actif: boolean;
   dateActivation?: string;
   codesRestants: number;
+  /** 2FA réinitialisée après un code de secours : à réactiver avant toute autre page. */
+  reactivationRequise?: boolean;
 }> {
   const supabase = await createClient();
   const {
@@ -320,7 +389,7 @@ export async function obtenirStatutMfa(): Promise<{
   const verifiedTotp = factors?.totp?.find((f) => f.status === "verified");
 
   if (!verifiedTotp) {
-    return { actif: false, codesRestants: 0 };
+    return { actif: false, codesRestants: 0, reactivationRequise: user.app_metadata?.[DRAPEAU_REACTIVER_2FA] === true };
   }
 
   const supabaseAdmin = createServiceRoleClient();
@@ -354,12 +423,11 @@ export async function desactiverMonMfa(motDePasse: string): Promise<{ error?: st
     return { error: "Non authentifié" };
   }
 
-  const { error: pwdError } = await supabase.auth.signInWithPassword({
-    email: user.email,
-    password: motDePasse,
-  });
+  if ((await etat2FASession(supabase, user)).verificationRequise) {
+    return { error: ERREUR_2FA_NON_VALIDEE };
+  }
 
-  if (pwdError) {
+  if (!(await verifierMotDePasse(user.email, motDePasse))) {
     return { error: "Mot de passe actuel incorrect." };
   }
 
@@ -391,12 +459,17 @@ export async function regenererMesCodesSecours(motDePasse: string): Promise<{ er
     return { error: "Non authentifié" };
   }
 
-  const { error: pwdError } = await supabase.auth.signInWithPassword({
-    email: user.email,
-    password: motDePasse,
-  });
+  // Audit sécurité 2026-11-30 (E1) : avec le mot de passe seul, on obtenait
+  // de nouveaux codes de secours, donc un accès sans la 2FA.
+  const etat = await etat2FASession(supabase, user);
+  if (etat.verificationRequise) {
+    return { error: ERREUR_2FA_NON_VALIDEE };
+  }
+  if (!etat.a2FAActive) {
+    return { error: "La double authentification n'est pas active sur ce compte." };
+  }
 
-  if (pwdError) {
+  if (!(await verifierMotDePasse(user.email, motDePasse))) {
     return { error: "Mot de passe actuel incorrect." };
   }
 
@@ -436,6 +509,13 @@ export async function logout() {
  * vérification côté serveur qui en dépend.
  */
 export async function prolongerSessionAdmin() {
+  // Seule une session valide (et 2FA validée si active) prolonge le délai
+  // d'inactivité — getUserScope lève une erreur sinon.
+  try {
+    await getUserScope(await createClient());
+  } catch {
+    return;
+  }
   const c = await cookies();
   c.set(ADMIN_ACTIVITY_COOKIE, "1", ADMIN_ACTIVITY_COOKIE_OPTIONS);
 }
@@ -457,12 +537,12 @@ export async function changerMonMotDePasse(ancienMdp: string, nouveauMdp: string
     data: { user },
   } = await supabase.auth.getUser();
   if (!user?.email) return { error: "Non authentifié" };
+  if ((await etat2FASession(supabase, user)).verificationRequise) return { error: ERREUR_2FA_NON_VALIDEE };
 
-  const { error: verifError } = await supabase.auth.signInWithPassword({ email: user.email, password: ancienMdp });
-  if (verifError) return { error: "Mot de passe actuel incorrect" };
+  if (!(await verifierMotDePasse(user.email, ancienMdp))) return { error: "Mot de passe actuel incorrect" };
 
   const { error } = await supabase.auth.updateUser({ password: nouveauMdp });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "auth.changerMonMotDePasse") };
 
   return {};
 }
@@ -502,8 +582,16 @@ export async function definirNouveauMotDePasse(nouveauMdp: string): Promise<{ er
   } = await supabase.auth.getUser();
   if (!user) return { error: "Session de réinitialisation expirée — recommencez la demande." };
 
+  // Audit sécurité 2026-11-30 (E1) : cette page est exemptée du contrôle 2FA
+  // (proxy.ts) car la session vient du lien e-mail. Une session ouverte avec
+  // le mot de passe seul (2FA non validée) ne doit pas pouvoir s'en servir.
+  const etat = await etat2FASession(supabase, user);
+  if (etat.verificationRequise && !estSessionDeRecuperation(etat)) {
+    return { error: "Session de réinitialisation expirée — recommencez la demande." };
+  }
+
   const { error } = await supabase.auth.updateUser({ password: nouveauMdp });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "auth.definirNouveauMotDePasse") };
 
   await supabase.auth.signOut();
   return {};

@@ -5,23 +5,13 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, siteInScope } from "@/lib/auth-scope";
 import { MOIS_SCOLAIRES, type MoisScolaire } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 export interface AttribuerExonerationInput {
   eleveId: number;
   typeExoneration: "permanente" | "bourse";
   moisCouverts?: MoisScolaire[];
   motif: string;
-}
-
-export interface ExonerationEleveData {
-  id: number;
-  eleveId: number;
-  anneeScolaireId: number;
-  typeExoneration: "permanente" | "bourse";
-  nombreMois: number;
-  moisCouverts: MoisScolaire[];
-  motif: string;
-  createdAt: string;
 }
 
 async function assertCoordonnateur() {
@@ -105,7 +95,7 @@ export async function attribuerExoneration(
     );
 
   if (exoError) {
-    return { error: `Erreur lors de l'enregistrement de l'exonération : ${exoError.message}` };
+    return { error: messageErreurPublic(exoError, "exonerations.attribuerExoneration", "Erreur lors de l'enregistrement de l'exonération.") };
   }
 
   // 2. Nettoyage préventif des anciennes entrées bourses/permanentes pour cet élève et cette année
@@ -130,7 +120,7 @@ export async function attribuerExoneration(
     .upsert(lignesMois, { onConflict: "eleve_id, mois_souscription, annee_scolaire_id" });
 
   if (moisError) {
-    return { error: `Erreur lors de la synchronisation des mois : ${moisError.message}` };
+    return { error: messageErreurPublic(moisError, "exonerations.attribuerExoneration", "Erreur lors de la synchronisation des mois exonérés.") };
   }
 
   revalidatePath(`/admin/eleves/${input.eleveId}`);
@@ -168,7 +158,7 @@ export async function revoquerExoneration(eleveId: number): Promise<{ error?: st
     .eq("annee_scolaire_id", anneeEnCours.id);
 
   if (deleteExoError) {
-    return { error: deleteExoError.message };
+    return { error: messageErreurPublic(deleteExoError, "exonerations.revoquerExoneration") };
   }
 
   // Nettoyer uniquement les mois issus d'une bourse ou d'une exonération permanente
@@ -187,49 +177,4 @@ export async function revoquerExoneration(eleveId: number): Promise<{ error?: st
   revalidatePath("/admin/tableau-de-bord");
 
   return {};
-}
-
-/**
- * Récupère l'exonération active d'un élève pour l'année scolaire en cours.
- */
-export async function obtenirExonerationEleve(
-  eleveId: number
-): Promise<{ data?: ExonerationEleveData | null; error?: string }> {
-  const supabaseAdmin = createServiceRoleClient();
-
-  const { data: anneeEnCours } = await supabaseAdmin
-    .from("annees_scolaires")
-    .select("id")
-    .eq("statut", "en_cours")
-    .single();
-
-  if (!anneeEnCours) {
-    return { data: null };
-  }
-
-  const { data, error } = await supabaseAdmin
-    .from("eleves_exonerations")
-    .select("id, eleve_id, annee_scolaire_id, type_exoneration, nombre_mois, mois_couverts, motif, created_at")
-    .eq("eleve_id", eleveId)
-    .eq("annee_scolaire_id", anneeEnCours.id)
-    .maybeSingle();
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  if (!data) return { data: null };
-
-  return {
-    data: {
-      id: data.id,
-      eleveId: data.eleve_id,
-      anneeScolaireId: data.annee_scolaire_id,
-      typeExoneration: data.type_exoneration as "permanente" | "bourse",
-      nombreMois: data.nombre_mois,
-      moisCouverts: data.mois_couverts as MoisScolaire[],
-      motif: data.motif,
-      createdAt: data.created_at,
-    },
-  };
 }

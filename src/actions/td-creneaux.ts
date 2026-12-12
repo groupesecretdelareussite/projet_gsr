@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 async function getScopeAndAssert(): Promise<UserScope> {
   const scope = await getUserScope(await createClient());
@@ -111,7 +112,7 @@ export async function creerCreneauTD(input: CreerCreneauInput): Promise<{ error?
     if (estErreurContrainteUnique(error)) {
       return { error: "Un créneau existe déjà pour cette classe à cette date et cette heure." };
     }
-    return { error: error.message };
+    return { error: messageErreurPublic(error, "td-creneaux.creerCreneauTD") };
   }
 
   revalidatePlanning();
@@ -295,7 +296,7 @@ export async function modifierCreneauTD(input: ModifierCreneauInput): Promise<Mo
         .eq("statut_validation", "En attente");
 
       if (errSuppressionPostulations) {
-        return { error: errSuppressionPostulations.message };
+        return { error: messageErreurPublic(errSuppressionPostulations, "td-creneaux.modifierCreneauTD") };
       }
     }
   }
@@ -317,7 +318,7 @@ export async function modifierCreneauTD(input: ModifierCreneauInput): Promise<Mo
     if (estErreurContrainteUnique(updateError)) {
       return { error: "Un créneau existe déjà pour cette classe à cette date et cette heure." };
     }
-    return { error: updateError.message };
+    return { error: messageErreurPublic(updateError, "td-creneaux.modifierCreneauTD") };
   }
 
   revalidatePlanning();
@@ -338,7 +339,7 @@ export async function supprimerCreneauTD(creneauId: number): Promise<{ error?: s
   }
 
   const { error } = await supabaseAdmin.schema("td").from("creneaux").delete().eq("id", creneauId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-creneaux.supprimerCreneauTD") };
 
   revalidatePlanning();
   return {};
@@ -398,7 +399,7 @@ export async function libererCreneauTD(creneauId: number, motif: string): Promis
     .from("postulations")
     .update({ statut_validation: "Retiree", motif_retrait: motif.trim() })
     .eq("id", postulationValidee.id);
-  if (erreurRetrait) return { error: erreurRetrait.message };
+  if (erreurRetrait) return { error: messageErreurPublic(erreurRetrait, "td-creneaux.libererCreneauTD") };
 
   const { data: autresCandidats } = await supabaseAdmin
     .schema("td")
@@ -439,7 +440,7 @@ export async function libererCreneauTD(creneauId: number, motif: string): Promis
         .from("postulations")
         .update({ statut_validation: "En attente" })
         .in("id", idsARouvrir);
-      if (erreurReouverture) return { error: erreurReouverture.message };
+      if (erreurReouverture) return { error: messageErreurPublic(erreurReouverture, "td-creneaux.libererCreneauTD") };
     }
   }
 
@@ -448,7 +449,7 @@ export async function libererCreneauTD(creneauId: number, motif: string): Promis
     .from("creneaux")
     .update({ statut_creneau: "public" })
     .eq("id", creneauId);
-  if (erreurReouvertureCreneau) return { error: erreurReouvertureCreneau.message };
+  if (erreurReouvertureCreneau) return { error: messageErreurPublic(erreurReouvertureCreneau, "td-creneaux.libererCreneauTD") };
 
   revalidatePlanning();
   revalidatePath("/td/coord/arbitrage");

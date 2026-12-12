@@ -51,6 +51,14 @@ export default function Verifier2faPage() {
         return;
       }
 
+      // Code de secours = téléphone perdu : la 2FA vient d'être réinitialisée,
+      // l'agent doit la réactiver sur son nouveau téléphone (Mon compte).
+      if ("reactivationRequise" in result && result.reactivationRequise) {
+        router.push("/admin/mon-compte?reactiver2fa=1");
+        router.refresh();
+        return;
+      }
+
       router.push("/admin/tableau-de-bord");
       router.refresh();
     });
@@ -87,7 +95,7 @@ export default function Verifier2faPage() {
 
         <p className="text-gray-500 text-sm mb-8 leading-relaxed">
           {modeSecours
-            ? "Saisissez l'un des 5 codes à usage unique figurant sur votre fiche imprimée de secours."
+            ? "Saisissez l'un des 5 codes de votre fiche imprimée. Votre double authentification sera réinitialisée : vous devrez l'activer de nouveau sur votre téléphone juste après."
             : "Ouvrez Google Authenticator sur votre téléphone et saisissez le code temporaire à 6 chiffres."}
         </p>
 

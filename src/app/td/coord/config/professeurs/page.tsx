@@ -1,7 +1,5 @@
 import { GraduationCap } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { getUserScope } from "@/lib/auth-scope";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { DataTable, type DataTableColumn, type MobileCardConfig } from "@/components/admin/DataTable";
@@ -11,6 +9,7 @@ import { NouveauProfesseurDialog } from "@/components/td/NouveauProfesseurDialog
 import { ReinitialiserMotDePasseProfDialog } from "@/components/td/ReinitialiserMotDePasseProfDialog";
 import { DesactiverProfesseurButton } from "@/components/td/DesactiverProfesseurButton";
 import { ACTIONS_HOVER_REVEAL } from "@/lib/utils";
+import { exigerCoordonnateurTD } from "@/lib/td-coord-guard";
 
 interface ProfesseurRow {
   id: number;
@@ -24,7 +23,8 @@ interface ProfesseurRow {
 }
 
 export default async function ProfesseursTDPage() {
-  await getUserScope(await createClient());
+  // Audit sécurité 2026-11-30 (E3) : garde AVANT toute lecture (le layout ne protège pas les données).
+  if (!(await exigerCoordonnateurTD())) return null;
   const supabaseAdmin = createServiceRoleClient();
 
   const [{ data: professeurs }, { data: zones }, { data: matieres }, { count: countPending }] = await Promise.all([

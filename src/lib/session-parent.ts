@@ -3,6 +3,13 @@ import { cookies } from "next/headers";
 
 export interface ParentSessionData {
   matricule?: string;
+  /**
+   * Le parent a prouvé connaître le numéro enregistré par l'école (audit
+   * sécurité 2026-11-30, E2). Absent/false : le tableau de bord renvoie vers
+   * /portail-parents/verifier-telephone (cas des comptes créés avant la
+   * correction, et des sessions ouvertes avant son déploiement).
+   */
+  telephoneVerifie?: boolean;
 }
 
 /**

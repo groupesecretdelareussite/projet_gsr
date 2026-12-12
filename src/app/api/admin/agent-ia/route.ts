@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 import { getGeminiClient, generateGsrContent, messageUtilisateurGemini, GSR_SYSTEM_INSTRUCTION } from "@/lib/ai/gemini";
 import { GEMINI_TOOL_DECLARATIONS, executeToolCall } from "@/lib/ai/tools";
 
@@ -42,9 +43,9 @@ export async function POST(request: NextRequest) {
   let ai;
   try {
     ai = getGeminiClient();
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err.message || "Erreur d'initialisation de l'IA. Vérifiez GEMINI_API_KEY." },
+      { error: messageErreurPublic(err, "api.agent-ia.init", "Erreur d'initialisation de l'IA. Vérifiez GEMINI_API_KEY.") },
       { status: 500 }
     );
   }

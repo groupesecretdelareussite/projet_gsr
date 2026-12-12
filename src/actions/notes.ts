@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
 import type { UserRole, TypeNote, Semestre } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 const ROLES_NOTES: UserRole[] = ["coordonnateur", "comptable", "superviseur", "chef_site", "secretaire"];
 
@@ -50,6 +51,6 @@ export async function upsertNote(input: UpsertNoteInput): Promise<{ error?: stri
     { onConflict: "eleve_id,matiere_id,type_note,annee_scolaire_id,semestre" }
   );
 
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "notes.upsertNote") };
   return {};
 }

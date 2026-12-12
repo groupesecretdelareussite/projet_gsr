@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 async function getScopeAndAssert(): Promise<UserScope> {
   const scope = await getUserScope(await createClient());
@@ -42,7 +43,7 @@ export async function creerSemaineTD(input: CreerSemaineInput): Promise<{ error?
       date_debut: input.dateDebut,
       date_fin: fin.toISOString().slice(0, 10),
     });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-semaines.creerSemaineTD") };
 
   revalidatePlanning();
   return {};
@@ -88,7 +89,7 @@ export async function modifierSemaineTD(input: ModifierSemaineInput): Promise<{ 
     .from("semaines")
     .update({ libelle: input.libelle, date_debut: input.dateDebut, date_fin: dateFin })
     .eq("id", input.id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-semaines.modifierSemaineTD") };
 
   revalidatePlanning();
   return {};
@@ -127,7 +128,7 @@ export async function supprimerSemaineTD(semaineId: number): Promise<{ error?: s
   }
 
   const { error } = await supabaseAdmin.schema("td").from("semaines").delete().eq("id", semaineId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-semaines.supprimerSemaineTD") };
 
   revalidatePlanning();
   return {};
@@ -153,10 +154,10 @@ export async function publierSemaineTD(semaineId: number): Promise<{ error?: str
     .update({ statut_creneau: "public" })
     .eq("semaine_id", semaineId)
     .eq("statut_creneau", "brouillon");
-  if (erreurCreneaux) return { error: erreurCreneaux.message };
+  if (erreurCreneaux) return { error: messageErreurPublic(erreurCreneaux, "td-semaines.publierSemaineTD") };
 
   const { error } = await supabaseAdmin.schema("td").from("semaines").update({ statut: "publiee" }).eq("id", semaineId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-semaines.publierSemaineTD") };
 
   revalidatePlanning();
   return {};
@@ -188,14 +189,14 @@ export async function cloturerSemaineTD(semaineId: number): Promise<{ error?: st
       .update({ statut_validation: "Refuse" })
       .in("creneau_id", idsCreneauxPublics)
       .eq("statut_validation", "En attente");
-    if (erreurPostulations) return { error: erreurPostulations.message };
+    if (erreurPostulations) return { error: messageErreurPublic(erreurPostulations, "td-semaines.cloturerSemaineTD") };
 
     const { error: erreurCreneaux } = await supabaseAdmin
       .schema("td")
       .from("creneaux")
       .update({ statut_creneau: "cloture" })
       .in("id", idsCreneauxPublics);
-    if (erreurCreneaux) return { error: erreurCreneaux.message };
+    if (erreurCreneaux) return { error: messageErreurPublic(erreurCreneaux, "td-semaines.cloturerSemaineTD") };
   }
 
   const { error } = await supabaseAdmin
@@ -203,7 +204,7 @@ export async function cloturerSemaineTD(semaineId: number): Promise<{ error?: st
     .from("semaines")
     .update({ statut: "cloturee", date_cloture: new Date().toISOString() })
     .eq("id", semaineId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-semaines.cloturerSemaineTD") };
 
   revalidatePlanning();
   return {};

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_ACTIVITY_COOKIE } from "@/lib/admin-activity-cookie";
+import { etat2FASession, doitReactiver2FA } from "@/lib/mfa-aal";
 
 /**
  * Purge explicitement tous les fragments de cookies de session Supabase (sb-*-auth-token*)
@@ -62,6 +63,14 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname === "/admin/mot-de-passe-oublie" ||
     request.nextUrl.pathname.startsWith("/admin/auth/confirm");
 
+  // Audit sécurité 2026-11-30 (E1) — la 2FA se vérifie sur le niveau AAL de
+  // la session (jeton signé par Supabase + facteurs lus via getUser()), plus
+  // jamais sur la seule présence du cookie d'activité (falsifiable).
+  const pathname = request.nextUrl.pathname;
+  const isRouteStaff = isAdminRoute || pathname.startsWith("/td/coord");
+  const etat2FA = user && isRouteStaff ? await etat2FASession(supabase, user) : null;
+  const verification2FARequise = etat2FA?.verificationRequise === true;
+
   if (!user && isAdminRoute && !isRoutePubliqueAdmin) {
     const redirectResponse = NextResponse.redirect(new URL("/admin/login", request.url));
     purgerCookiesSession(redirectResponse, request);
@@ -69,7 +78,9 @@ export async function proxy(request: NextRequest) {
   }
 
   if (user && (isLoginPage || isVerifier2faPage)) {
-    if (aActiviteValide) {
+    // Jamais vers le tableau de bord tant que la 2FA n'est pas validée (sinon
+    // boucle tableau-de-bord <-> verifier-2fa avec un cookie d'activité présent).
+    if (aActiviteValide && !verification2FARequise) {
       return NextResponse.redirect(new URL("/admin/tableau-de-bord", request.url));
     }
     // Si sur /admin/verifier-2fa avec un utilisateur connecté mais sans cookie d'activité :
@@ -82,6 +93,18 @@ export async function proxy(request: NextRequest) {
     // Purger les cookies obsolètes et laisser afficher l'écran de connexion.
     purgerCookiesSession(response, request);
     return response;
+  }
+
+  // Compte avec 2FA active resté en AAL1 (mot de passe seul) : renvoyé vers
+  // l'écran 2FA, quel que soit le cookie qu'il présente. Exemptions : écrans
+  // publics, l'écran 2FA lui-même, et la réinitialisation de mot de passe
+  // (session ouverte par lien e-mail ; definirNouveauMotDePasse refuse toute
+  // session qui n'en provient pas).
+  const isRouteExempteeMfa =
+    isRoutePubliqueAdmin || isVerifier2faPage || pathname === "/admin/reinitialiser-mot-de-passe";
+
+  if (user && isRouteStaff && !isRouteExempteeMfa && verification2FARequise) {
+    return NextResponse.redirect(new URL("/admin/verifier-2fa", request.url));
   }
 
   // Portail TD (§5.3) — le coordonnateur réutilise la même session Supabase
@@ -128,6 +151,12 @@ export async function proxy(request: NextRequest) {
     const redirectResponse = NextResponse.redirect(new URL(destination, request.url));
     purgerCookiesSession(redirectResponse, request);
     return redirectResponse;
+  }
+
+  // Après une connexion par code de secours, la 2FA (ancien téléphone) a été
+  // supprimée : l'agent doit la réactiver avant d'accéder au reste.
+  if (user && routeProtegeeParInactivite && pathname !== "/admin/mon-compte" && doitReactiver2FA(user)) {
+    return NextResponse.redirect(new URL("/admin/mon-compte?reactiver2fa=1", request.url));
   }
 
   return response;

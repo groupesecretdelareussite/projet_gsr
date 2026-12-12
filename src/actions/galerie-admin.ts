@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 // §discussion 2026-08-16 — ouvert à chef_site/secretaire (sql/021) : accès en
 // lecture/ajout complet, suppression bornée à ses propres uploads (voir
@@ -48,7 +49,7 @@ export async function uploaderPhotoGalerieAdmin(formData: FormData): Promise<{ e
   const chemin = `${crypto.randomUUID()}.${extension}`;
 
   const { error: uploadError } = await supabase.storage.from(BUCKET).upload(chemin, fichier);
-  if (uploadError) return { error: uploadError.message };
+  if (uploadError) return { error: messageErreurPublic(uploadError, "galerie-admin.uploaderPhotoGalerieAdmin") };
 
   const { error: insertError } = await supabase.from("galerie_admin").insert({
     storage_path: chemin,
@@ -58,7 +59,7 @@ export async function uploaderPhotoGalerieAdmin(formData: FormData): Promise<{ e
   });
   if (insertError) {
     await supabase.storage.from(BUCKET).remove([chemin]);
-    return { error: insertError.message };
+    return { error: messageErreurPublic(insertError, "galerie-admin.uploaderPhotoGalerieAdmin") };
   }
 
   revalidatePath("/admin/galerie");
@@ -92,10 +93,10 @@ export async function supprimerPhotoGalerieAdmin(id: number, _storagePath?: stri
   }
 
   const { error: storageError } = await supabase.storage.from(BUCKET).remove([photo.storage_path]);
-  if (storageError) return { error: storageError.message };
+  if (storageError) return { error: messageErreurPublic(storageError, "galerie-admin.supprimerPhotoGalerieAdmin") };
 
   const { error } = await supabase.from("galerie_admin").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "galerie-admin.supprimerPhotoGalerieAdmin") };
 
   revalidatePath("/admin/galerie");
   return {};

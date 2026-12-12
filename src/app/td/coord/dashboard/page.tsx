@@ -1,12 +1,11 @@
 import { CalendarClock, Users, Clock3, Wallet } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { getUserScope } from "@/lib/auth-scope";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { KpiCard } from "@/components/admin/KpiCard";
 import { Badge } from "@/components/ui/badge";
 import { formaterDateTd } from "@/lib/date-utils";
+import { exigerCoordonnateurTD } from "@/lib/td-coord-guard";
 
 interface CreneauRow {
   id: number;
@@ -21,7 +20,8 @@ interface CreneauRow {
 
 /** §10.2 GSR_ARCHITECTURE.md — vue rapide de la semaine active. */
 export default async function DashboardCoordTDPage() {
-  await getUserScope(await createClient());
+  // Audit sécurité 2026-11-30 (E3) : garde AVANT toute lecture (le layout ne protège pas les données).
+  if (!(await exigerCoordonnateurTD())) return null;
   const supabaseAdmin = createServiceRoleClient();
 
   const { data: semaines } = await supabaseAdmin

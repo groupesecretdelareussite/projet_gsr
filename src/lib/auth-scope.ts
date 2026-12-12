@@ -1,6 +1,7 @@
 import { cache } from "@/lib/react-cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UserRole } from "@/lib/constants";
+import { etat2FASession } from "@/lib/mfa-aal";
 
 export interface UserScope {
   userId: string;
@@ -23,6 +24,14 @@ export const getUserScope = cache(async function getUserScope(supabase: Supabase
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Non authentifié");
+
+  // Audit sécurité 2026-11-30 (E1) : un compte avec 2FA active n'a accès à
+  // rien tant que la session n'est pas en AAL2 (code TOTP vérifié par
+  // Supabase). Vérifié ici, point de passage de toutes les pages, Server
+  // Actions et routes API — pas sur le cookie d'activité, falsifiable.
+  if ((await etat2FASession(supabase, user)).verificationRequise) {
+    throw new Error("Double authentification requise");
+  }
 
   const { data: profile } = await supabase
     .from("users")

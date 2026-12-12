@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, siteInScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 /** Pas de policy UPDATE sur `notifications` (lecture seule côté RLS, §5.8) — service role nécessaire, scope revérifié ici. */
 export async function marquerNotificationLue(id: number): Promise<{ error?: string }> {
@@ -19,7 +20,7 @@ export async function marquerNotificationLue(id: number): Promise<{ error?: stri
   if (notif.roles_cibles && !notif.roles_cibles.includes(scope.role)) return { error: "Non autorisé" };
 
   const { error } = await supabaseAdmin.from("notifications").update({ lu: true }).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "notifications.marquerNotificationLue") };
   return {};
 }
 
@@ -38,6 +39,6 @@ export async function marquerToutesNotificationsLues(ids: number[]): Promise<{ e
   if (idsAutorises.length === 0) return {};
 
   const { error } = await supabaseAdmin.from("notifications").update({ lu: true }).in("id", idsAutorises);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "notifications.marquerToutesNotificationsLues") };
   return {};
 }

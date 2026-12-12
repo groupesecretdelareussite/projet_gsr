@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
 import { DECISIONS_PASSAGE, type DecisionPassage } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 async function getScopeAndAssert(): Promise<UserScope> {
   const supabase = await createClient();
@@ -51,7 +52,7 @@ export async function demarrerRevueFinAnnee(): Promise<{ error?: string }> {
     .from("annees_scolaires")
     .update({ statut: "en_pause" })
     .eq("id", anneeEnCours.id);
-  if (updateError) return { error: updateError.message };
+  if (updateError) return { error: messageErreurPublic(updateError, "fin-annee.demarrerRevueFinAnnee") };
 
   const { data: elevesData } = await supabaseAdmin
     .from("eleves")
@@ -73,7 +74,7 @@ export async function demarrerRevueFinAnnee(): Promise<{ error?: string }> {
     const { error: upsertError } = await supabaseAdmin
       .from("decisions_passage")
       .upsert(decisionsParDefaut, { onConflict: "eleve_id" });
-    if (upsertError) return { error: upsertError.message };
+    if (upsertError) return { error: messageErreurPublic(upsertError, "fin-annee.demarrerRevueFinAnnee") };
   }
 
   revalidateFinAnneePaths();
@@ -93,13 +94,13 @@ export async function annulerRevueFinAnnee(): Promise<{ error?: string }> {
   if (!anneeEnPause) return { error: "Aucune revue de fin d'année en cours" };
 
   const { error: deleteError } = await supabaseAdmin.from("decisions_passage").delete().gt("id", 0);
-  if (deleteError) return { error: deleteError.message };
+  if (deleteError) return { error: messageErreurPublic(deleteError, "fin-annee.annulerRevueFinAnnee") };
 
   const { error: updateError } = await supabaseAdmin
     .from("annees_scolaires")
     .update({ statut: "en_cours" })
     .eq("id", anneeEnPause.id);
-  if (updateError) return { error: updateError.message };
+  if (updateError) return { error: messageErreurPublic(updateError, "fin-annee.annulerRevueFinAnnee") };
 
   revalidateFinAnneePaths();
   return {};
@@ -141,7 +142,7 @@ export async function enregistrerDecisionPassage(input: EnregistrerDecisionInput
     },
     { onConflict: "eleve_id" }
   );
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "fin-annee.enregistrerDecisionPassage") };
 
   revalidateFinAnneePaths();
   return {};
@@ -191,7 +192,7 @@ export async function validerFinAnnee(input: ValiderFinAnneeInput): Promise<{ er
     p_nouvelle_date_debut: input.dateDebut,
     p_nouvelle_date_fin: input.dateFin,
   });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "fin-annee.validerFinAnnee") };
 
   revalidateFinAnneePaths();
   return {};

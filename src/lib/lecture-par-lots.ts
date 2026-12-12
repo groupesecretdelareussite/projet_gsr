@@ -17,13 +17,15 @@
 export const TAILLE_LOT_LECTURE = 1000;
 
 export async function lireParLots<T>(
-  construire: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  construire: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>,
   tailleLot: number = TAILLE_LOT_LECTURE
 ): Promise<T[]> {
   const resultat: T[] = [];
   for (let from = 0; ; from += tailleLot) {
     const { data, error } = await construire(from, from + tailleLot - 1);
-    if (error) throw new Error(error.message);
+    // Code PostgreSQL conservé : messageErreurPublic (src/lib/erreurs.ts) doit
+    // pouvoir distinguer une erreur base de données d'une erreur applicative.
+    if (error) throw Object.assign(new Error(error.message), { code: error.code ?? "" });
     const lot = data ?? [];
     resultat.push(...lot);
     if (lot.length < tailleLot) return resultat;

@@ -34,6 +34,11 @@ export default async function DashboardParentPage(
   if (!session.matricule) {
     redirect("/portail-parents");
   }
+  // Audit sécurité 2026-11-30 (E2) : compte non encore vérifié (créé avec le
+  // seul matricule) → confirmation unique du numéro avant tout accès.
+  if (!session.telephoneVerifie) {
+    redirect("/portail-parents/verifier-telephone");
+  }
   const matricule = session.matricule;
 
   const supabaseAdmin = createServiceRoleClient();

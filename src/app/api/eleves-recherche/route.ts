@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getUserScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 // Même périmètre que la fiche élève (/admin/eleves/[id]) — secretaire exclue
 // (dashboard uniquement, aucun droit sur les élèves).
@@ -51,7 +52,7 @@ export async function GET(request: NextRequest) {
     .order("nom")
     .limit(15);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: messageErreurPublic(error, "api.eleves-recherche.GET") }, { status: 500 });
 
   return NextResponse.json(data);
 }

@@ -23,7 +23,7 @@ import { creerSemaineTD, publierSemaineTD, cloturerSemaineTD } from "./td-semain
 import { creerCreneauTD, libererCreneauTD } from "./td-creneaux";
 import { traiterArbitrageTD } from "./td-arbitrage";
 import { soumettrePostulationTD } from "./td-postulations";
-import { recupererSoldeEtGainsProfesseur } from "./td-paiements";
+import { recupererSoldeEtGainsProfesseur } from "@/lib/td-solde";
 import { recupererCreneauxRemuneres } from "@/lib/td-remunerations";
 import { chargerDonneesComptables, calculerCaisses } from "@/lib/comptabilite";
 

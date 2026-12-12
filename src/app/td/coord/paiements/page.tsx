@@ -1,13 +1,12 @@
 import { CreditCard, Clock, CheckCircle2, Wallet } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { getUserScope } from "@/lib/auth-scope";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { KpiCard } from "@/components/admin/KpiCard";
 import {
   PaiementsCoordView,
   type DemandeRetraitCoordItem,
 } from "@/components/td/PaiementsCoordView";
+import { exigerCoordonnateurTD } from "@/lib/td-coord-guard";
 
 interface DemandeRow {
   id: number;
@@ -25,7 +24,8 @@ interface DemandeRow {
 }
 
 export default async function PaiementsCoordPage() {
-  await getUserScope(await createClient());
+  // Audit sécurité 2026-11-30 (E3) : garde AVANT toute lecture (le layout ne protège pas les données).
+  if (!(await exigerCoordonnateurTD())) return null;
   const supabaseAdmin = createServiceRoleClient();
 
   const [{ data: demandes }, { data: professeurs }, { data: matieres }] = await Promise.all([

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getTdProfesseurSession } from "@/lib/session-td";
 import { MAX_CANDIDATURES_PAR_CRENEAU } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 async function getProfesseurIdAndAssert(): Promise<number> {
   const session = await getTdProfesseurSession();
@@ -36,7 +37,7 @@ export async function soumettrePostulationTD(creneauId: number): Promise<{ error
     .eq("statut_validation", "En attente");
 
   if (countError) {
-    return { error: countError.message };
+    return { error: messageErreurPublic(countError, "td-postulations.soumettrePostulationTD") };
   }
 
   if ((count ?? 0) >= MAX_CANDIDATURES_PAR_CRENEAU) {
@@ -51,7 +52,7 @@ export async function soumettrePostulationTD(creneauId: number): Promise<{ error
     if (error.message.includes("maximal de candidatures")) {
       return { error: `Ce créneau a déjà atteint le nombre maximal de candidatures (${MAX_CANDIDATURES_PAR_CRENEAU}).` };
     }
-    return { error: error.message };
+    return { error: messageErreurPublic(error, "td-postulations.soumettrePostulationTD") };
   }
 
   revalidatePath("/td/prof/candidatures");
@@ -78,7 +79,7 @@ export async function retirerPostulationTD(postulationId: number): Promise<{ err
   }
 
   const { error } = await supabaseAdmin.schema("td").from("postulations").delete().eq("id", postulationId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-postulations.retirerPostulationTD") };
 
   revalidatePath("/td/prof/candidatures");
   return {};

@@ -7,6 +7,7 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
 import { normaliserNumero, validerNumeroTelephone } from "@/lib/telephone";
 import { extraireIpClient, tropDeTentatives, enregistrerTentative } from "@/lib/brute-force";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 /**
  * §10.6 GSR_ARCHITECTURE.md — configuration TD réservée au coordonnateur.
@@ -38,7 +39,7 @@ export async function creerZoneTD(nomZone: string): Promise<{ error?: string }> 
   const supabaseAdmin = createServiceRoleClient();
 
   const { error } = await supabaseAdmin.schema("td").from("zones").insert({ nom_zone: nomZone });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.creerZoneTD") };
 
   revalidateConfigPath("zones");
   return {};
@@ -49,7 +50,7 @@ export async function modifierZoneTD(id: number, nomZone: string): Promise<{ err
   const supabaseAdmin = createServiceRoleClient();
 
   const { error } = await supabaseAdmin.schema("td").from("zones").update({ nom_zone: nomZone }).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.modifierZoneTD") };
 
   revalidateConfigPath("zones");
   return {};
@@ -70,7 +71,7 @@ export async function supprimerZoneTD(id: number): Promise<{ error?: string }> {
   }
 
   const { error } = await supabaseAdmin.schema("td").from("zones").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.supprimerZoneTD") };
 
   revalidateConfigPath("zones");
   return {};
@@ -85,7 +86,7 @@ export async function creerMatiereTD(nomMatiere: string): Promise<{ error?: stri
   const supabaseAdmin = createServiceRoleClient();
 
   const { error } = await supabaseAdmin.schema("td").from("matieres_td").insert({ nom_matiere: nomMatiere });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.creerMatiereTD") };
 
   revalidateConfigPath("matieres");
   return {};
@@ -96,7 +97,7 @@ export async function modifierMatiereTD(id: number, nomMatiere: string): Promise
   const supabaseAdmin = createServiceRoleClient();
 
   const { error } = await supabaseAdmin.schema("td").from("matieres_td").update({ nom_matiere: nomMatiere }).eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.modifierMatiereTD") };
 
   revalidateConfigPath("matieres");
   return {};
@@ -116,7 +117,7 @@ export async function supprimerMatiereTD(id: number): Promise<{ error?: string }
   }
 
   const { error } = await supabaseAdmin.schema("td").from("matieres_td").delete().eq("id", id);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.supprimerMatiereTD") };
 
   revalidateConfigPath("matieres");
   return {};
@@ -156,7 +157,7 @@ export async function creerProfesseurTD(input: CreerProfesseurInput): Promise<{ 
       zone_id: input.zoneId,
       matiere_principale_id: input.matierePrincipaleId,
     });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.creerProfesseurTD") };
 
   revalidateConfigPath("professeurs");
   return {};
@@ -180,7 +181,7 @@ export async function reinitialiserMotDePasseProfTD(professeurId: number, nouvea
       reset_token_expires_at: null,
     })
     .eq("id", professeurId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.reinitialiserMotDePasseProfTD") };
 
   return {};
 }
@@ -190,7 +191,7 @@ export async function desactiverProfesseurTD(professeurId: number): Promise<{ er
   const supabaseAdmin = createServiceRoleClient();
 
   const { error } = await supabaseAdmin.schema("td").from("professeurs").update({ actif: false }).eq("id", professeurId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.desactiverProfesseurTD") };
 
   revalidateConfigPath("professeurs");
   return {};
@@ -201,7 +202,7 @@ export async function reactiverProfesseurTD(professeurId: number): Promise<{ err
   const supabaseAdmin = createServiceRoleClient();
 
   const { error } = await supabaseAdmin.schema("td").from("professeurs").update({ actif: true }).eq("id", professeurId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.reactiverProfesseurTD") };
 
   revalidateConfigPath("professeurs");
   return {};
@@ -331,7 +332,7 @@ export async function inscrireProfesseurTD(input: InscrireProfesseurInput): Prom
 
   if (insertError) {
     await enregistrerTentative(supabaseAdmin, identifiant, "td", false, ip);
-    return { error: insertError.message };
+    return { error: messageErreurPublic(insertError, "td-config.inscrireProfesseurTD") };
   }
 
   await enregistrerTentative(supabaseAdmin, identifiant, "td", true, ip);
@@ -354,7 +355,7 @@ export async function validerProfesseurTD(professeurId: number): Promise<{ error
     .update({ valide: true, actif: true })
     .eq("id", professeurId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.validerProfesseurTD") };
 
   revalidateConfigPath("inscriptions");
   revalidateConfigPath("professeurs");
@@ -391,7 +392,7 @@ export async function refuserProfesseurTD(professeurId: number): Promise<{ error
     .eq("id", professeurId)
     .eq("valide", false);
 
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-config.refuserProfesseurTD") };
 
   revalidateConfigPath("inscriptions");
   return {};

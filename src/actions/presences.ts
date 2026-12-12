@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
 import type { UserRole } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 const ROLES_PRESENCES: UserRole[] = ["coordonnateur", "comptable", "superviseur", "chef_site", "secretaire"];
 
@@ -67,7 +68,7 @@ export async function enregistrerAppelDuJour(input: EnregistrerAppelInput): Prom
   }));
 
   const { error } = await supabase.from("presences").upsert(rows, { onConflict: "eleve_id,date_presence" });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "presences.enregistrerAppelDuJour") };
 
   const absentsDuJour = input.presences.filter((p) => !p.present);
   if (absentsDuJour.length > 0) {
@@ -171,7 +172,7 @@ export async function marquerRetardataire(input: MarquerRetardataireInput): Prom
     { onConflict: "eleve_id,date_presence" }
   );
 
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "presences.marquerRetardataire") };
 
   revalidatePath("/admin/presences");
   revalidatePath("/admin/presences/retardataires");
@@ -205,11 +206,11 @@ export async function getStatutPresenceDate(
       .eq("date_presence", datePresence)
       .maybeSingle();
 
-    if (error) return { error: error.message };
+    if (error) return { error: messageErreurPublic(error, "presences.getStatutPresenceDate") };
     if (!data) return { statut: "non_enregistre" };
     return { statut: data.present ? "present" : "absent" };
   } catch (err: unknown) {
-    return { error: err instanceof Error ? err.message : "Erreur inattendue" };
+    return { error: messageErreurPublic(err, "presences.getStatutPresenceDate") };
   }
 }
 
@@ -265,7 +266,7 @@ export async function regulariserPresence(input: RegulariserPresenceInput): Prom
     { onConflict: "eleve_id,date_presence" }
   );
 
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "presences.regulariserPresence") };
 
   revalidatePath("/admin/presences");
   revalidatePath("/admin/presences/retardataires");

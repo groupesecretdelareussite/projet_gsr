@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
 import { calculerMoyenneMatiere, calculerMoyenneGenerale, type NoteMatiere } from "@/lib/moyennes";
 import type { Semestre } from "@/lib/constants";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 async function getScopeAndAssert(): Promise<UserScope> {
   const supabase = await createClient();
@@ -88,7 +89,7 @@ export async function cloturerSemestre(semestre: Semestre): Promise<{ error?: st
   const { error } = await supabase
     .from("moyennes_semestrielles")
     .upsert(lignes, { onConflict: "eleve_id,annee_scolaire_id,semestre" });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "moyennes-semestrielles.cloturerSemestre") };
 
   revalidatePath("/admin/notes/suivi-moyennes");
   return {};

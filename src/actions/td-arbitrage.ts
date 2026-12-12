@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 /**
  * §10.4/§12.6 GSR_ARCHITECTURE.md — Règle A, transaction atomique. La
@@ -22,7 +23,7 @@ export async function traiterArbitrageTD(creneauId: number, professeurId: number
     p_creneau_id: creneauId,
     p_professeur_id: professeurId,
   });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-arbitrage.traiterArbitrageTD") };
 
   revalidatePath("/td/coord/arbitrage");
   revalidatePath("/td/coord/planning");
@@ -46,7 +47,7 @@ export async function affecterDirectementProfesseurTD(creneauId: number, profess
     p_creneau_id: creneauId,
     p_professeur_id: professeurId,
   });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "td-arbitrage.affecterDirectementProfesseurTD") };
 
   revalidatePath("/td/coord/arbitrage");
   revalidatePath("/td/coord/planning");

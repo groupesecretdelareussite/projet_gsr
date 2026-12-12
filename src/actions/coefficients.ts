@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { getUserScope, type UserScope } from "@/lib/auth-scope";
+import { messageErreurPublic } from "@/lib/erreurs";
 
 /** Réservé au coordonnateur — même convention que donnees-scolaires.ts. */
 async function getScopeAndAssert(): Promise<UserScope> {
@@ -36,7 +37,7 @@ export async function definirCoefficient(classeId: number, matiereId: number, co
   const { error } = await supabaseAdmin
     .from("coefficients")
     .upsert({ classe_id: classeId, matiere_id: matiereId, coefficient, updated_at: new Date().toISOString() }, { onConflict: "classe_id,matiere_id" });
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "coefficients.definirCoefficient") };
 
   revalidateCoefficientsPath();
   return {};
@@ -48,7 +49,7 @@ export async function supprimerCoefficient(classeId: number, matiereId: number):
 
   const supabaseAdmin = createServiceRoleClient();
   const { error } = await supabaseAdmin.from("coefficients").delete().eq("classe_id", classeId).eq("matiere_id", matiereId);
-  if (error) return { error: error.message };
+  if (error) return { error: messageErreurPublic(error, "coefficients.supprimerCoefficient") };
 
   revalidateCoefficientsPath();
   return {};
