@@ -291,7 +291,22 @@ Toutes sont notées sur 20.
 - **Moyenne de la matière** = moyenne de 3 éléments : (la moyenne des interrogations), D1 et D2. Les interrogations comptent donc ensemble comme un seul devoir. Le **Ctrl n'entre pas dans le calcul**.
 - **Moyenne générale** = somme des (moyenne de la matière × coefficient), divisée par la somme des coefficients. Seules les matières qui ont des notes **et** un coefficient configuré sont prises en compte (voir 12.3).
 
-### 6.4. Le registre officiel et la clôture du semestre (Coordonnateur uniquement)
+### 6.4. Exporter le relevé des notes en PDF (Coordonnateur, Comptable, Superviseur)
+Sur la page Notes, le bouton **Exporter PDF** (en haut à droite) télécharge le relevé complet d'une classe pour un semestre, au format A4 paysage.
+1. Choisissez le **site**, la **classe** et le **semestre** : ces trois filtres sont **obligatoires** (le bouton reste grisé tant que le site et la classe ne sont pas choisis). L'**option** est facultative : si vous en choisissez une, seuls les élèves de cette option figurent dans le relevé.
+2. Cliquez sur **Exporter PDF**. Le fichier porte un nom explicite, par exemple `Notes_Jericho_Terminale-D_S1_2026-2027.pdf`.
+
+Le relevé contient :
+- **une partie par matière enseignée dans la classe**, avec les colonnes I1, I2, I3, D1, D2, Ctrl et la moyenne de la matière. Une case vide signifie que la note n'a pas été saisie. Le Ctrl est affiché mais, comme à l'écran, n'entre pas dans la moyenne ;
+- **une page récapitulative** : la moyenne de chaque matière (avec son coefficient) et la moyenne générale de chaque élève. Les calculs sont exactement ceux de la page Moyennes.
+
+> Une matière est considérée comme **enseignée dans la classe** seulement si elle a un **coefficient** configuré pour cette classe (voir 12.3). Les matières sans coefficient n'apparaissent pas dans le relevé, même si des notes y ont été saisies. Si aucune matière n'a de coefficient, l'export est refusé avec un message qui renvoie vers **Paramètres > Coefficients**.
+
+- Seule l'**année scolaire en cours** est exportée.
+- Le Superviseur n'exporte que les classes de ses sites. Le Chef de site et le Secrétaire voient la page Notes mais n'ont pas le bouton d'export.
+- Les élèves suspendus figurent dans le relevé, comme sur la page Notes.
+
+### 6.5. Le registre officiel et la clôture du semestre (Coordonnateur uniquement)
 - **Clôturer le semestre** fige les moyennes du semestre dans un registre officiel. Vous pouvez **relancer** la clôture après une correction de note : le registre est simplement mis à jour.
 - **Suivi des moyennes** (`/admin/notes/suivi-moyennes`) affiche, par élève, la moyenne du S1, celle du S2 et la **moyenne annuelle : MA = (MS1 + MS2 × 2) ÷ 3** (le second semestre compte double).
 
@@ -502,7 +517,7 @@ Réservés au Coordonnateur (`/admin/parametres/...`).
 > **Les frais d'une classe ne peuvent pas être modifiés pendant l'année en cours.** Le système refuse. La modification n'est possible qu'en période de fin d'année, une fois la revue démarrée (voir 13).
 
 ### 12.3. Coefficients (`/admin/parametres/coefficients`)
-Le coefficient de chaque matière, classe par classe. Une matière **sans coefficient** n'entre pas dans la moyenne générale.
+Le coefficient de chaque matière, classe par classe. Une matière **sans coefficient** n'entre pas dans la moyenne générale et n'apparaît pas dans le relevé PDF des notes (voir 6.4) : elle est considérée comme non enseignée dans cette classe.
 
 ### 12.4. Notifications (`/admin/notifications`)
 La cloche en haut de l'écran. Chaque notification n'est montrée qu'aux rôles concernés :
