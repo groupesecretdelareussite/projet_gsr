@@ -2,7 +2,7 @@
 ### Groupe Secret de la Réussite (GSR) — *Méthode - Rigueur - Discipline*
 *Plateforme de gestion administrative, pédagogique, financière et des Travaux Dirigés*
 
-> **Version à jour au 30 novembre 2026.**
+> **Version à jour au 12 décembre 2026.**
 > Ce guide décrit le fonctionnement réel de la plateforme, écran par écran, sans jargon technique. Il remplace toutes les versions précédentes.
 > Les adresses entre parenthèses (ex. `/admin/eleves/liste`) indiquent la page concernée, pour la retrouver rapidement.
 
@@ -627,4 +627,4 @@ Fiche de l'élève, **Modifier** : choisissez la nouvelle classe sur le nouveau 
 ---
 
 > **Groupe Secret de la Réussite — Méthode - Rigueur - Discipline**
-> Guide de référence de la plateforme GSR, à jour au 30 novembre 2026.
+> Guide de référence de la plateforme GSR, à jour au 12 décembre 2026.
