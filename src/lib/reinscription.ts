@@ -4,6 +4,17 @@ import type { MoisScolaire } from "@/lib/constants";
 /** Forfait fixe (2026-08-06, décision client) — voir sql/013_penalite_reinscription.sql. */
 export const PENALITE_REINSCRIPTION_MONTANT = 500;
 
+/**
+ * Rôles autorisés à dispenser un élève de la pénalité de réinscription
+ * (comptable ajouté le 2026-12-05, décision client). Partagé entre l'écran
+ * (affichage de la case) et `reinscrireEleve` (contrôle serveur).
+ */
+export const ROLES_DISPENSE_PENALITE = ["coordonnateur", "comptable"] as const;
+
+export function peutDispenserPenalite(role: string): boolean {
+  return (ROLES_DISPENSE_PENALITE as readonly string[]).includes(role);
+}
+
 const MOIS_CALENDAIRE_INDEX: Record<MoisScolaire, number> = {
   Octobre: 9,
   Novembre: 10,
